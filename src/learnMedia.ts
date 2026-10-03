@@ -1,7 +1,7 @@
-export type LearnMedia = { title: string; author: string; url: string; note?: string };
+export type LearnMedia = { title: string; author: string; url: string; note?: string; embed?: string };
 const video = (title: string, author: string, url: string, note?: string): LearnMedia => ({title,author,url,note});
 const phys = (title: string, path: string, note?: string) => video(title,'Physitrack',`https://us.physitrack.com/home-exercise-video/${path}`,note);
-const yt = (title: string, author: string, id: string, note?: string) => video(title,author,`https://www.youtube.com/watch?v=${id}`,note);
+const yt = (title: string, author: string, id: string, note?: string) => ({...video(title,author,`https://www.youtube.com/watch?v=${id}`,note), embed: `https://www.youtube-nocookie.com/embed/${id}`});
 export const media: Record<string, LearnMedia> = {
 slr: video('Straight leg raise · hamstring flexibility','PreventPT','https://preventpt.com/straight-leg-raise-slr-hamstring-flexibility-test-preventpt-mp4/'),
 lunge: yt('Weight-bearing lunge / wall test','Physiotutors','U7woPNLUT3Q'),
@@ -41,3 +41,9 @@ pecStretch: video('Pectoralis stretch · assisted supine','Physitrack','https://
 neckExtensor: video('Neck flexion stretch','Physitrack','https://uk.physitrack.com/home-exercise-video/neck-flexion-stretch---v2','Supplementary self-stretch; the course specifies an assisted supine stretch.'),
 neckRotator: video('Assisted neck rotation','Physitrack','https://au.physitrack.com/home-exercise-video/assisted-neck--rotation','Supplementary rotation stretch; follow your taught supine setup.'),
 };
+
+// Official public players; no copied video files or attempts to bypass frame restrictions.
+for (const [key,id] of Object.entries({pronation:'BejuNMmD7-Y',ely:'0FgacndWb4Q',pecLength:'6WSybz0modY',scapula:'btp9l6vD330'})) {
+  media[key].embed = `https://www.youtube-nocookie.com/embed/${id}`;
+}
+media.slr.embed = 'https://videopress.com/embed/jzQzy5TS?autoPlay=0&controls=1';

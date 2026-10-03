@@ -11,8 +11,21 @@ function RegionPicture({ region }: {region:string}) {
  const back = ['hamstrings','calf','upper-back','glutes','lower-back','posterior-shoulder','neck'].includes(region);
  return <div className="region-picture"><svg viewBox="0 0 140 305" role="img" aria-label={`${back ? 'Back' : 'Front'} body outline highlighting the general treatment region`}><Figure back={back}/><g fill="#a583cd" opacity=".65">{regions[region].map(([cx,cy,rx,ry],i)=><ellipse key={i} cx={cx} cy={cy} rx={rx} ry={ry}/>)}</g></svg></div>;
 }
+function MediaCard({id}:{id:string}) {
+ const item=media[id];
+ const [loaded,setLoaded]=useState(false);
+ return <article className="learn-video-card">
+  <div className="learn-video-caption"><strong>{item.title}</strong><small>By {item.author}</small></div>
+  {item.embed ? <>
+   {loaded ? <div className="learn-player"><iframe src={item.embed} title={item.title} allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div> : <button className="learn-load-video" onClick={()=>setLoaded(true)} aria-label={`Watch here: ${item.title}`}><span className="media-play"><Play size={24}/></span><span>Watch here</span><small>Load video player</small></button>}
+   {loaded && <button className="learn-close-video" onClick={()=>setLoaded(false)}>Close video</button>}
+  </> : <p className="learn-video-unavailable">{id === 'rotatorStretch' ? 'Illustrated guide available on the provider’s website.' : 'This provider does not offer an in-page player here.'}</p>}
+  {item.note && <p className="media-note">{item.note}</p>}
+  <a className="learn-video-source" href={item.url} target="_blank" rel="noopener noreferrer">{item.embed ? 'Source / open if playback fails' : id === 'rotatorStretch' ? 'Open illustrated guide' : `Watch on ${item.author}`} <ExternalLink size={12}/></a>
+ </article>;
+}
 function MediaLinks({ids}:{ids:string[]}) {
- return <div className="learn-media">{ids.map(id=> {const item=media[id];return <a key={id} className="learn-media-link" href={item.url} target="_blank" rel="noopener noreferrer"><span className="media-play"><Play size={17}/></span><span><strong>{item.title}</strong><small>{item.author} · {id === 'rotatorStretch' ? 'Illustrated guide' : 'Video demonstration'} <ExternalLink size={11}/></small>{item.note && <span className="media-note">{item.note}</span>}</span></a>})}</div>;
+ return <div className="learn-media">{ids.map(id=><MediaCard id={id} key={id}/>)}</div>;
 }
 export default function Learn() {
  const [query,setQuery]=useState('');
@@ -20,7 +33,7 @@ export default function Learn() {
  return <main className="learn-main">
   <header className="learn-intro"><span className="learn-flower"><BookOpen size={29} strokeWidth={1.4}/><Sparkles size={18}/></span><p className="eyebrow">A LITTLE SPACE TO LEARN</p><h1>Learn, one sequence at a time.</h1><p>Your massage study companion. Explore the muscles, revisit an assessment and follow each sequence at your own pace.</p></header>
   <div className="learn-tools"><label className="learn-search"><Search size={19}/><input type="search" aria-label="Search sequences or muscles" placeholder="Find a sequence or muscle…" value={query} onChange={e=>setQuery(e.target.value)}/></label><span aria-live="polite">{shown.length} of 12 sequences</span></div>
-  <details className="learn-glossary"><summary>Course shorthand & how to use this guide <ChevronDown size={17}/></summary><p>Adapted from the supplied course sequence summaries (30.1–30.12). These are study notes for taught, supervised practice. Demonstrations are credited to their creators and may show a different variation; follow your course’s practical instructions.</p><dl>{Object.entries({'BL':'Broad long','BCF':'Broad cross fibres','DL':'Deep long','DC / DCF':'Deep cross fibres','PR':'Press release','TP / TPT / MTT':'Trigger point therapy (course terminology confirmed by James)','CFF / TF':'Cross-fibre friction / transverse friction','PNF':'Proprioceptive neuromuscular facilitation','IR / ER':'Internal / external rotation','ABd / ADd':'Abduction / adduction','Lx / Tx':'Lumbar / thoracic','ASIS / AIIS':'Anterior superior / inferior iliac spine'}).map(([term,meaning])=><div key={term}><dt>{term}</dt><dd>{meaning}</dd></div>)}</dl><p>Body thumbnails show the general region, not precise muscle boundaries or trigger-point locations. Linked resources remain on their creators’ websites.</p></details>
+  <details className="learn-glossary"><summary>Course shorthand & how to use this guide <ChevronDown size={17}/></summary><p>Adapted from the supplied course sequence summaries (30.1–30.12). These are study notes for taught, supervised practice. Demonstrations are credited to their creators and may show a different variation; follow your course’s practical instructions.</p><dl>{Object.entries({'BL':'Broad long','BCF':'Broad cross fibres','DL':'Deep long','DC / DCF':'Deep cross fibres','PR':'Press release','TP / TPT / MTT':'Trigger point therapy (course terminology confirmed by James)','CFF / TF':'Cross-fibre friction / transverse friction','PNF':'Proprioceptive neuromuscular facilitation','IR / ER':'Internal / external rotation','ABd / ADd':'Abduction / adduction','Lx / Tx':'Lumbar / thoracic','ASIS / AIIS':'Anterior superior / inferior iliac spine'}).map(([term,meaning])=><div key={term}><dt>{term}</dt><dd>{meaning}</dd></div>)}</dl><p>Body thumbnails show the general region, not precise muscle boundaries or trigger-point locations. Videos load from their creators’ platforms when you select “Watch here”. Providers that block embedding retain a source link.</p></details>
   <div className="sequence-list">{shown.map(s=><details className="sequence-card" key={s.id} id={`sequence-${s.id}`}>
    <summary><RegionPicture region={s.region}/><span className="sequence-heading"><span className="sequence-number">SEQUENCE {s.number}</span><h2>{s.title}</h2><span className="sequence-muscles">{s.muscles.join(' · ')}</span><span className="sequence-count">{s.steps.length} steps · assessment & stretches</span></span><ChevronDown className="sequence-chevron" size={23}/></summary>
    <div className="sequence-content">
