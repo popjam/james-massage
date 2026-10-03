@@ -2,7 +2,7 @@
 
 The #learn route presents the owner's thirteen supplied course slide images as twelve sequences (30.1–30.12). Superficial back includes both pages. Gluteal numbering starts at 1 here rather than the source's 6. Preliminary interview/observation/palpation checks are condensed as requested; technique order, contact, limits and repetitions are retained.
 
-The owner confirmed PR = press release and TP/TPT/MTT = trigger point therapy. The original abbreviations remain in the steps.
+The owner confirmed PR = press release and TP/TPT/MTT = trigger point therapy. Technique names are written out in the steps; the glossary retains the source abbreviations for reference.
 
 Content: src/learnSequences.ts. Attributed external demonstration links: src/learnMedia.ts. Videos are linked on their publishers' sites, not copied or rehosted. Supplemental test/stretch variations are explicitly labelled, including cases where the source course names no precise method. General-region thumbnails reuse the site's original body outline; they are not anatomical muscle or trigger-point maps. Course notes are study references, not independent clinical instructions or endorsements by linked providers.
 
