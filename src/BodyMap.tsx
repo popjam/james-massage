@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { Stroke } from "./history";
 // Original vector outlines. Coordinates are stored in the SVG viewBox, independent of screen size.
-function Figure({ back = false }: { back?: boolean }) {
+export function Figure({ back = false }: { back?: boolean }) {
   return (
     <g
       fill="#f4f7f8"

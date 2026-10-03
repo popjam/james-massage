@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -38,6 +38,7 @@ import {
 } from "./domain";
 import Admin from "./Admin";
 import { useDialogFocus } from "./useDialogFocus";
+const Learn = lazy(() => import("./Learn"));
 const emptyDetails: Details = {
   name: "",
   email: "",
@@ -50,15 +51,21 @@ const emptyDetails: Details = {
 const stepNames = ["Massage", "Duration", "When", "Your details"];
 export default function App() {
   useDialogFocus();
-  const [admin, setAdmin] = useState(location.hash === "#admin");
+  const [page, setPage] = useState(location.hash);
+  const admin = page === "#admin";
+  const learn = page === "#learn";
   const [privacy, setPrivacy] = useState(false);
   useEffect(() => {
-    const change = () => setAdmin(location.hash === "#admin");
+    const change = () => setPage(location.hash);
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
+  useEffect(() => {
+    document.body.dataset.theme = learn ? "learn" : "booking";
+    return () => { delete document.body.dataset.theme; };
+  }, [learn]);
   return (
-    <div className={`site ${admin ? "admin-site" : ""}`}>
+    <div className={`site ${admin ? "admin-site" : ""} ${learn ? "learn-site" : ""}`}>
       {demo && (
         <div className="demo-banner">
           <Sparkles size={14} /> Local preview · sample data only · no real
@@ -72,10 +79,15 @@ export default function App() {
             james massage<span className="brand-dot">.</span>
           </span>
         </a>
-        <span className="header-note">A little time for you.</span>
+        <nav className="site-tabs" aria-label="Main navigation">
+          <a href="#" aria-current={!admin && !learn ? "page" : undefined}>Book a massage</a>
+          <a href="#learn" aria-current={learn ? "page" : undefined}>Learn</a>
+        </nav>
       </header>
       {admin ? (
         <Admin />
+      ) : learn ? (
+        <Suspense fallback={<main className="booking-main">Loading Learn…</main>}><Learn /></Suspense>
       ) : (
         <main className="booking-main">
           <div className="intro">
