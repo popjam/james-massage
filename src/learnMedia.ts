@@ -1,49 +1,247 @@
-export type LearnMedia = { title: string; author: string; url: string; note?: string; embed?: string };
-const video = (title: string, author: string, url: string, note?: string): LearnMedia => ({title,author,url,note});
-const phys = (title: string, path: string, note?: string) => video(title,'Physitrack',`https://us.physitrack.com/home-exercise-video/${path}`,note);
-const yt = (title: string, author: string, id: string, note?: string) => ({...video(title,author,`https://www.youtube.com/watch?v=${id}`,note), embed: `https://www.youtube-nocookie.com/embed/${id}`});
-export const media: Record<string, LearnMedia> = {
-slr: video('Straight leg raise · hamstring flexibility','PreventPT','https://preventpt.com/straight-leg-raise-slr-hamstring-flexibility-test-preventpt-mp4/'),
-lunge: yt('Weight-bearing lunge / wall test','Physiotutors','U7woPNLUT3Q'),
-pronation: video('Navicular drop test','Physiotutors','https://www.physiotutors.com/wiki/navicular-drop-test/','Supplementary pronation assessment; the slide does not specify a test method.'),
-tibialis: yt('Tibialis anterior manual muscle test','Stacy Peterson','LUub4XJEzC4','Strength-test example. Confirm the exact tibialis test used in your practical.'),
-ely: video('Ely’s test · prone knee flexion','Physiotutors','https://www.physiotutors.com/wiki/elys-test/'),
-knee: phys('Passive knee flexion / extension · supine','passive-knee-flexion%252fextension-supine'),
-ober: yt('Ober’s test','Physiotutors','Amjv6FzDeLE','Interpret alongside other findings; this test alone does not establish IT-band tightness.'),
-adductor: yt('Adductor muscle length test','Physio Plus Fitness','a-M29MDGaNs'),
-latLength: yt('Latissimus dorsi length test','Brookbush Institute','c3WHWo1nVtM'),
-gluteal: yt('Gluteus maximus & medius length tests','Xtreme Fitness By Dr. Aqsa','FizfiDTrP04','Muscle-length examples; the course slide simply calls this the “gluteal test”.'),
-piriformis: yt('Piriformis test','Physiotutors','zha5jIv4_44'),
-thoracic: yt('Thoracic rotation assessment','AJ Physical Therapy and Performance','w5WZBUB59WA'),
-shoulder: yt('Shoulder active range of motion','Physiotutors','cP4LLJie9kw'),
-shoulderRotation: yt('Shoulder rotation · movement reference','Physiotutors','cP4LLJie9kw','Shows active movement, not the specific passive rotator-tightness test taught in class.'),
-pecLength: video('Pectoralis major length test','Physiotutors','https://www.physiotutors.com/wiki/pectoralis-major-length-test/'),
-scapula: video('Scapular dyskinesis · winging observation','Physiotutors','https://www.physiotutors.com/wiki/scapular-dyskinesis-test/','Supplementary movement observation for scapular tipping and winging.'),
-neck: yt('Cervical spine active range of motion','Clinical Physio','TsH9-UJeodY'),
-hamstring: phys('Assisted hamstring PNF stretch','hamstring-pnf-stretch-with-assistant','Assisted variation; follow the course’s towel setup and repetition count.'),
-gastroc: phys('Passive gastrocnemius stretch','passive-gastrocnemius-stretch'),
-soleus: phys('Passive soleus stretch','passive-soleus-stretch'),
-tibialisStretch: phys('Tibialis anterior stretch','standing-tibialis-anterior-stretch','Standing alternative; the course specifies supine with feet over the table edge.'),
-peronealStretch: yt('Peroneal stretching & myofascial release','Dr. Brian Abelson','g38uNfDGVwI','Supplementary stretching variation; the release section is additional to the course stretch.'),
-quads: phys('Quadriceps stretch · prone','quadriceps-stretch-in-prone','Prone self-stretch variation; the slide’s “foot on floor” setup is not demonstrated.'),
-itbStretch: yt('IT-band stretch · supine','Cleveland Clinic','bJuV3ZQVfJ4'),
-adductorStretch: yt('Adductor stretch · supine with strap','FitLife Fitness, Aquatics and Physical Therapy','T8zGPMgja6I','Strap-assisted variation.'),
-latStretch: phys('Latissimus stretch','latissimus-stretch'),
-trapStretch: video('Upper trapezius stretch','Physitrack','https://www.physitrack.com/en-ie/exercise-library/how-to-perform-the-upper-trap-stretch-exercise'),
-rhomboidStretch: phys('Rhomboid & mid-back stretch','rhomboid-and-mid-back-stretch'),
-rotatorStretch: video('Hip external rotator stretch','ColumbiaDoctors','https://www.columbiadoctors.org/health-library/multimedia/hip-external-rotator-stretch/','Illustrated alternative; the course specifies prone.'),
-maximusStretch: video('Gluteus maximus · supine hip stretch','Physitrack','https://na.physitrack.com/home-exercise-video/supine-hip-stretch'),
-mediusStretch: video('Gluteus medius stretch · supine','Physitrack','https://ca.physitrack.com/home-exercise-video/gluteus-medius-stretch-in-supine---version-2'),
-backStretch: video('Thoracic rotation stretch · sitting','Physitrack','https://uk.physitrack.com/home-exercise-video/thoracic-rotation-stretch-sitting'),
-qlStretch: yt('Quadratus lumborum stretch · side-lying','You Wellbeing','WsMtg3jcpSo'),
-subscapStretch: yt('External rotation · supine at 90°','Physio REHAB / Tim Keeley','9ZAO2SmP9T8','Pole-assisted variation of the external-rotation position.'),
-pecStretch: video('Pectoralis stretch · assisted supine','Physitrack','https://uk.physitrack.com/home-exercise-video/pectoralis-stretch'),
-neckExtensor: video('Neck flexion stretch','Physitrack','https://uk.physitrack.com/home-exercise-video/neck-flexion-stretch---v2','Supplementary self-stretch; the course specifies an assisted supine stretch.'),
-neckRotator: video('Assisted neck rotation','Physitrack','https://au.physitrack.com/home-exercise-video/assisted-neck--rotation','Supplementary rotation stretch; follow your taught supine setup.'),
-};
+export type LearnMedia = { title: string; author: string; url: string; embed: string; note?: string };
 
-// Official public players; no copied video files or attempts to bypass frame restrictions.
-for (const [key,id] of Object.entries({pronation:'BejuNMmD7-Y',ely:'0FgacndWb4Q',pecLength:'6WSybz0modY',scapula:'btp9l6vD330'})) {
-  media[key].embed = `https://www.youtube-nocookie.com/embed/${id}`;
-}
-media.slr.embed = 'https://videopress.com/embed/jzQzy5TS?autoPlay=0&controls=1';
+// Official public players. Videos remain hosted by their creators.
+export const media: Record<string, LearnMedia> = {
+  "slr": {
+    "title": "Straight leg raise · hamstring flexibility",
+    "author": "PreventPT",
+    "url": "https://preventpt.com/straight-leg-raise-slr-hamstring-flexibility-test-preventpt-mp4/",
+    "embed": "https://videopress.com/embed/jzQzy5TS?autoPlay=0&controls=1"
+  },
+  "lunge": {
+    "title": "Weight-bearing lunge / wall test",
+    "author": "Physiotutors",
+    "url": "https://www.youtube.com/watch?v=U7woPNLUT3Q",
+    "embed": "https://www.youtube-nocookie.com/embed/U7woPNLUT3Q"
+  },
+  "pronation": {
+    "title": "Navicular drop test",
+    "author": "Physiotutors",
+    "url": "https://www.physiotutors.com/wiki/navicular-drop-test/",
+    "note": "Supplementary pronation assessment; the slide does not specify a test method.",
+    "embed": "https://www.youtube-nocookie.com/embed/BejuNMmD7-Y"
+  },
+  "tibialis": {
+    "title": "Tibialis anterior manual muscle test",
+    "author": "Stacy Peterson",
+    "url": "https://www.youtube.com/watch?v=LUub4XJEzC4",
+    "note": "Strength-test example. Confirm the exact tibialis test used in your practical.",
+    "embed": "https://www.youtube-nocookie.com/embed/LUub4XJEzC4"
+  },
+  "ely": {
+    "title": "Ely’s test · prone knee flexion",
+    "author": "Physiotutors",
+    "url": "https://www.physiotutors.com/wiki/elys-test/",
+    "embed": "https://www.youtube-nocookie.com/embed/0FgacndWb4Q"
+  },
+  "knee": {
+    "title": "Knee flexion · supine",
+    "author": "Physio REHAB",
+    "url": "https://www.youtube.com/watch?v=wzWifXTgk8I",
+    "note": "Active / assisted movement demonstration; measure the course’s passive test separately.",
+    "embed": "https://www.youtube-nocookie.com/embed/wzWifXTgk8I"
+  },
+  "ober": {
+    "title": "Ober’s test",
+    "author": "Physiotutors",
+    "url": "https://www.youtube.com/watch?v=Amjv6FzDeLE",
+    "note": "Interpret alongside other findings; this test alone does not establish IT-band tightness.",
+    "embed": "https://www.youtube-nocookie.com/embed/Amjv6FzDeLE"
+  },
+  "adductor": {
+    "title": "Adductor muscle length test",
+    "author": "Physio Plus Fitness",
+    "url": "https://www.youtube.com/watch?v=a-M29MDGaNs",
+    "embed": "https://www.youtube-nocookie.com/embed/a-M29MDGaNs"
+  },
+  "latLength": {
+    "title": "Latissimus dorsi length test",
+    "author": "Brookbush Institute",
+    "url": "https://www.youtube.com/watch?v=c3WHWo1nVtM",
+    "embed": "https://www.youtube-nocookie.com/embed/c3WHWo1nVtM"
+  },
+  "gluteal": {
+    "title": "Gluteus maximus & medius length tests",
+    "author": "Xtreme Fitness By Dr. Aqsa",
+    "url": "https://www.youtube.com/watch?v=FizfiDTrP04",
+    "note": "Muscle-length examples; the course slide simply calls this the “gluteal test”.",
+    "embed": "https://www.youtube-nocookie.com/embed/FizfiDTrP04"
+  },
+  "piriformis": {
+    "title": "Piriformis test",
+    "author": "Physiotutors",
+    "url": "https://www.youtube.com/watch?v=zha5jIv4_44",
+    "embed": "https://www.youtube-nocookie.com/embed/zha5jIv4_44"
+  },
+  "thoracic": {
+    "title": "Thoracic rotation assessment",
+    "author": "AJ Physical Therapy and Performance",
+    "url": "https://www.youtube.com/watch?v=w5WZBUB59WA",
+    "embed": "https://www.youtube-nocookie.com/embed/w5WZBUB59WA"
+  },
+  "shoulder": {
+    "title": "Shoulder active range of motion",
+    "author": "Physiotutors",
+    "url": "https://www.youtube.com/watch?v=cP4LLJie9kw",
+    "embed": "https://www.youtube-nocookie.com/embed/cP4LLJie9kw"
+  },
+  "shoulderRotation": {
+    "title": "Shoulder rotation · movement reference",
+    "author": "Physiotutors",
+    "url": "https://www.youtube.com/watch?v=cP4LLJie9kw",
+    "note": "Shows active movement, not the specific passive rotator-tightness test taught in class.",
+    "embed": "https://www.youtube-nocookie.com/embed/cP4LLJie9kw"
+  },
+  "pecLength": {
+    "title": "Pectoralis major length test",
+    "author": "Physiotutors",
+    "url": "https://www.physiotutors.com/wiki/pectoralis-major-length-test/",
+    "embed": "https://www.youtube-nocookie.com/embed/6WSybz0modY"
+  },
+  "scapula": {
+    "title": "Scapular dyskinesis · winging observation",
+    "author": "Physiotutors",
+    "url": "https://www.physiotutors.com/wiki/scapular-dyskinesis-test/",
+    "note": "Supplementary movement observation for scapular tipping and winging.",
+    "embed": "https://www.youtube-nocookie.com/embed/btp9l6vD330"
+  },
+  "neck": {
+    "title": "Cervical spine active range of motion",
+    "author": "Clinical Physio",
+    "url": "https://www.youtube.com/watch?v=TsH9-UJeodY",
+    "embed": "https://www.youtube-nocookie.com/embed/TsH9-UJeodY"
+  },
+  "hamstring": {
+    "title": "Hamstrings · assisted PNF stretch",
+    "author": "Dr. Brian Abelson",
+    "url": "https://www.youtube.com/watch?v=BJl5uPhWM6U",
+    "note": "Assisted variation; follow the course’s towel setup and repetition count.",
+    "embed": "https://www.youtube-nocookie.com/embed/BJl5uPhWM6U"
+  },
+  "gastroc": {
+    "title": "Gastrocnemius & soleus stretches",
+    "author": "Dr. Brian Abelson",
+    "url": "https://www.youtube.com/watch?v=JSzCfi0wbcA",
+    "note": "Standing self-stretch alternatives; the course specifies assisted supine stretches. Straight knee targets gastrocnemius.",
+    "embed": "https://www.youtube-nocookie.com/embed/JSzCfi0wbcA"
+  },
+  "soleus": {
+    "title": "Soleus & gastrocnemius stretches",
+    "author": "Dr. Brian Abelson",
+    "url": "https://www.youtube.com/watch?v=JSzCfi0wbcA",
+    "note": "Standing self-stretch alternatives; the course specifies assisted supine stretches. Bent knee emphasises soleus.",
+    "embed": "https://www.youtube-nocookie.com/embed/JSzCfi0wbcA"
+  },
+  "tibialisStretch": {
+    "title": "Tibialis anterior stretch",
+    "author": "Rehab My Patient",
+    "url": "https://www.youtube.com/watch?v=tAxJhZsN0uA",
+    "note": "Kneeling self-stretch alternative; the course specifies supine with feet over the table edge.",
+    "embed": "https://www.youtube-nocookie.com/embed/tAxJhZsN0uA"
+  },
+  "peronealStretch": {
+    "title": "Peroneal stretching & myofascial release",
+    "author": "Dr. Brian Abelson",
+    "url": "https://www.youtube.com/watch?v=g38uNfDGVwI",
+    "note": "Supplementary stretching variation; the release section is additional to the course stretch.",
+    "embed": "https://www.youtube-nocookie.com/embed/g38uNfDGVwI"
+  },
+  "quads": {
+    "title": "Prone quadriceps stretch",
+    "author": "Merck Manuals",
+    "url": "https://www.youtube.com/watch?v=J417bVJRbLA",
+    "note": "Towel-assisted self-stretch variation; the course’s “foot on floor” setup is not demonstrated.",
+    "embed": "https://www.youtube-nocookie.com/embed/J417bVJRbLA"
+  },
+  "itbStretch": {
+    "title": "IT-band stretch · supine",
+    "author": "Cleveland Clinic",
+    "url": "https://www.youtube.com/watch?v=bJuV3ZQVfJ4",
+    "embed": "https://www.youtube-nocookie.com/embed/bJuV3ZQVfJ4"
+  },
+  "adductorStretch": {
+    "title": "Adductor stretch · supine with strap",
+    "author": "FitLife Fitness, Aquatics and Physical Therapy",
+    "url": "https://www.youtube.com/watch?v=T8zGPMgja6I",
+    "note": "Strap-assisted variation.",
+    "embed": "https://www.youtube-nocookie.com/embed/T8zGPMgja6I"
+  },
+  "latStretch": {
+    "title": "Kneeling latissimus stretch",
+    "author": "Pursuit Physical Therapy",
+    "url": "https://www.youtube.com/watch?v=knwJ701KtPw",
+    "embed": "https://www.youtube-nocookie.com/embed/knwJ701KtPw"
+  },
+  "trapStretch": {
+    "title": "Upper trapezius stretch",
+    "author": "National University Hospital Singapore",
+    "url": "https://www.youtube.com/watch?v=uwLcpgIqpnU",
+    "embed": "https://www.youtube-nocookie.com/embed/uwLcpgIqpnU"
+  },
+  "rhomboidStretch": {
+    "title": "Rhomboid muscle stretch",
+    "author": "PhysioPulse Studio",
+    "url": "https://www.youtube.com/watch?v=0w-gAP7yPX8",
+    "embed": "https://www.youtube-nocookie.com/embed/0w-gAP7yPX8"
+  },
+  "rotatorStretch": {
+    "title": "Hip external rotators · supine piriformis stretch",
+    "author": "Pain Therapy",
+    "url": "https://www.youtube.com/watch?v=eKp2f5-jRbI",
+    "note": "Supine alternative; the course specifies prone for the external-rotator stretch.",
+    "embed": "https://www.youtube-nocookie.com/embed/eKp2f5-jRbI"
+  },
+  "maximusStretch": {
+    "title": "Gluteus maximus stretch · supine",
+    "author": "You Wellbeing",
+    "url": "https://www.youtube.com/watch?v=VNr8ZLC8-zs",
+    "embed": "https://www.youtube-nocookie.com/embed/VNr8ZLC8-zs"
+  },
+  "mediusStretch": {
+    "title": "Gluteus medius stretch · supine",
+    "author": "Advanced Physical Medicine & Therapy",
+    "url": "https://www.youtube.com/watch?v=ZechiSAs-kA",
+    "embed": "https://www.youtube-nocookie.com/embed/ZechiSAs-kA"
+  },
+  "backStretch": {
+    "title": "Seated thoracic rotation",
+    "author": "Complete Physiotherapy",
+    "url": "https://www.youtube.com/watch?v=lQLr9R79NuA",
+    "note": "Seated mobility / stretch variation.",
+    "embed": "https://www.youtube-nocookie.com/embed/lQLr9R79NuA"
+  },
+  "qlStretch": {
+    "title": "Quadratus lumborum stretch · side-lying",
+    "author": "You Wellbeing",
+    "url": "https://www.youtube.com/watch?v=WsMtg3jcpSo",
+    "embed": "https://www.youtube-nocookie.com/embed/WsMtg3jcpSo"
+  },
+  "subscapStretch": {
+    "title": "External rotation · supine at 90°",
+    "author": "Physio REHAB / Tim Keeley",
+    "url": "https://www.youtube.com/watch?v=9ZAO2SmP9T8",
+    "note": "Pole-assisted variation of the external-rotation position.",
+    "embed": "https://www.youtube-nocookie.com/embed/9ZAO2SmP9T8"
+  },
+  "pecStretch": {
+    "title": "Chest muscle stretch · supine",
+    "author": "Dr Donald A Ozello DC, NSCA-CPT",
+    "url": "https://www.youtube.com/watch?v=iS_m0wnd5f4",
+    "note": "Self-stretch alternative to practitioner-assisted stretching.",
+    "embed": "https://www.youtube-nocookie.com/embed/iS_m0wnd5f4"
+  },
+  "neckExtensor": {
+    "title": "Cervical flexion stretch",
+    "author": "Calderdale and Huddersfield NHS Foundation Trust",
+    "url": "https://www.youtube.com/watch?v=TTf4Z259RK8",
+    "note": "Seated alternative; the course specifies assisted supine stretching.",
+    "embed": "https://www.youtube-nocookie.com/embed/TTf4Z259RK8"
+  },
+  "neckRotator": {
+    "title": "Cervical rotation stretch",
+    "author": "Calderdale and Huddersfield NHS Foundation Trust",
+    "url": "https://www.youtube.com/watch?v=OX1d3SBQ2ro",
+    "note": "Seated alternative; the course specifies assisted supine stretching.",
+    "embed": "https://www.youtube-nocookie.com/embed/OX1d3SBQ2ro"
+  }
+};

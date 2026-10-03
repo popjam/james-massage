@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sequences } from '../src/learnSequences.ts';
+import { motionReferences } from '../src/learnReferences.ts';
 import { media } from '../src/learnMedia.ts';
 test('all twelve course sequences retain their full step counts and assessment/stretch references',()=>{
  assert.equal(new Set(sequences.map(s=>s.id)).size,12);
@@ -13,5 +14,17 @@ test('all twelve course sequences retain their full step counts and assessment/s
    assert.equal(new URL(media[id].url).protocol,'https:');
    assert.ok(media[id].author && media[id].title);
   }
+ }
+});
+
+test('every demonstration embeds and every assessment has sourced mobility guidance',()=>{
+ for(const item of Object.values(media)){
+  assert.ok(item.embed);
+  assert.ok(['www.youtube-nocookie.com','videopress.com'].includes(new URL(item.embed).hostname));
+ }
+ for(const seq of sequences) for(const id of seq.assessments){
+  const ref=motionReferences[id];
+  assert.ok(ref && ref.ideal && ref.hypo && ref.hyper && ref.setup,id);
+  assert.equal(new URL(ref.source).protocol,'https:');
  }
 });
