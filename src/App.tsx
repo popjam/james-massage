@@ -311,7 +311,9 @@ function Booking() {
             </div>
           </div>
           <p className="small muted">
-            No confirmation email is sent.
+            {demo
+              ? "No email is sent for sample bookings."
+              : "A confirmation has been sent to your email."}
           </p>
           <a
             className="primary"
