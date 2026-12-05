@@ -1,9 +1,28 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { clientEmail, ownerEmail, type BookingReceipt, type Email } from './email.ts';
 
 const allowed = (Deno.env.get('ALLOWED_ORIGINS') || '').split(',').map(v=>v.trim()).filter(Boolean);
 const salt = Deno.env.get('BOOKING_RATE_SALT') || '';
 const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {auth:{persistSession:false,autoRefreshToken:false}});
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const resendKey = Deno.env.get('RESEND_API_KEY') || '';
+const emailFrom = Deno.env.get('EMAIL_FROM') || '';
+const ownerAddress = Deno.env.get('OWNER_EMAIL') || '';
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+async function send(to: string, email: Email) {
+  const res = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(10000), headers: { Authorization: `Bearer ${resendKey}`,'Content-Type': 'application/json' }, body: JSON.stringify({ from: emailFrom, to: [to], subject: email.subject, text: email.text }) });
+  // Log the status only: never recipients or content.
+  if (!res.ok) console.error('booking email failed', res.status);
+}
+async function sendConfirmations(receipt: BookingReceipt, clientAddress: string, clientName: string) {
+  if (!resendKey || !emailFrom) return;
+  try {
+    // Claim the appointment first so a retried request can't send a second copy.
+    const { data, error } = await supabase.from('appointments').update({ confirmation_emailed_at: new Date().toISOString() }).eq('reference', receipt.reference).is('confirmation_emailed_at', null).select('id');
+    if (error || !data?.length) return;
+    await Promise.allSettled([send(clientAddress, clientEmail(receipt)), ownerAddress ? send(ownerAddress, ownerEmail(receipt, clientName)) : Promise.resolve()]);
+  } catch { console.error('booking email failed'); }
+}
 async function hash(text: string) { const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`${salt}:${text}`));return Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join(''); }
 
 Deno.serve(async req => {
@@ -33,6 +52,8 @@ Deno.serve(async req => {
     for(const b of buckets){const {data,error}=await supabase.rpc('consume_booking_attempt',{p_key:b.key,p_limit:b.limit});if(error)return respond(503,{error:'Booking is temporarily unavailable. Please try again shortly.'});if(!data)return respond(429,{error:'Too many attempts. Please try again in an hour.'});}
     const {data,error}=await supabase.rpc('create_booking',{p_slot_id:slot_id,p_treatment:treatment,p_name:d.name,p_email:d.email,p_phone:d.phone,p_intake_notes:d.intake_notes,p_body_parts:d.body_parts,p_consent:d.consent,p_request_id:request_id,p_discount_code:discount_code||null});
     if(error){if(error.code==='P0002'||error.code==='23505')return respond(409,{error:'That time has just been booked. Please go back and choose another time.'});if(error.code==='22023'||error.code==='23514')return respond(400,{error:'Please check your contact details, focus areas and discount code.'});return respond(503,{error:'We couldn’t confirm your booking. Please try again.'});}
+    const emails=sendConfirmations(data as BookingReceipt,d.email.trim(),d.name);
+    if(typeof EdgeRuntime!=='undefined')EdgeRuntime.waitUntil(emails);else await emails;
     return respond(200,data);
   }catch{return respond(503,{error:'Booking is temporarily unavailable. Please try again.'});}
 });

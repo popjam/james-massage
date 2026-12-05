@@ -48,3 +48,22 @@ Open a remedial appointment to complete the form. Save before navigating away. D
 Clinical prompts describe observations rather than diagnose conditions. References: https://www.ncbi.nlm.nih.gov/books/NBK585755/ and https://pubmed.ncbi.nlm.nih.gov/18246899/. The supplied course photos guided field coverage; original photographs and real client records are not included in the public repository.
 
 Migration `202609210002_all_essentials.sql` expands carry-forward to every item in section 01, including recorded contact snapshots, visit type, health understanding, caution flags and caution details. The save preference is retained with each form. New forms always default their date and duration from the booked slot rather than the previous session; saved forms keep their recorded values. Gender uses Male/Female/Other (legacy text is preserved), and duration offers 30/45/60/75/90/120 minutes plus any existing non-standard duration. Address entry remains manual at the owner's request; no external address lookup is connected. Existing body outlines were retained because no suitable openly licensed four-view replacement was found.
+
+## Keeping the free project awake
+
+Supabase pauses free projects after a week without activity. Two independent daily pings read one open time with the public key (no private data, no secrets):
+
+- GitHub Actions: `.github/workflows/keep-alive.yml`. A failed run means the database is unreachable, and GitHub emails the repo owner. GitHub disables scheduled workflows in public repos after 60 days without commits; re-enable it under Actions if that happens.
+- The always-on PC: Windows scheduled task “James Massage keep database awake” (daily).
+
+If the project pauses anyway, restore it from the Supabase dashboard (possible for about 90 days after pausing).
+
+## Booking emails
+
+The `book` function sends a plain-text confirmation to the client and, if `OWNER_EMAIL` is set, a notice to James through Resend. Emails contain only the massage type, time, location note, price, discount and reference; the owner notice adds the client's name. Intake notes, focus areas, phone numbers and email addresses are never included, and the function logs only Resend's status code. `appointments.confirmation_emailed_at` (migration `202612050001_confirmation_email.sql`) is claimed before sending so a retried booking never emails twice. A failed email never fails the booking.
+
+Emails are off until these Edge Function secrets are set:
+
+- `RESEND_API_KEY`: a Resend API key with sending access only.
+- `EMAIL_FROM`: e.g. `James Massage <bookings@jamesmassage.com.au>`, on a domain verified in Resend.
+- `OWNER_EMAIL` (optional): where new-booking notices go. Kept as a secret so it never appears in this public repository.
