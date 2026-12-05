@@ -2059,6 +2059,4 @@ button:active:not(:disabled) {
 .copy-contact-button svg { flex-shrink:0; }
 .copy-contact-status { font-size:12px; color:#456e60; }
 
-/* Shared navigation stays available on booking, learning and practitioner pages. */
-.site-tabs{display:flex;gap:5px;background:#ffffff40;padding:5px;border-radius:30px;flex-shrink:0}.site-tabs a{padding:9px 17px;border-radius:24px;font-size:.82rem;text-decoration:none;color:inherit;white-space:nowrap}.site-tabs a[aria-current="page"]{background:#fffdfb;box-shadow:0 2px 7px #25465f10}.site-tabs a:hover{background:#ffffff90}.site-tabs a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-@media(max-width:540px){.site-header{flex-wrap:wrap;justify-content:center;gap:15px;padding:22px 16px}.site-tabs{justify-content:center}.site-tabs a{padding:8px 16px}}
+@media(max-width:540px){.site-header{justify-content:center;padding:22px 16px}}
