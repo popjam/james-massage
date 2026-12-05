@@ -9,10 +9,20 @@ const resendKey = Deno.env.get('RESEND_API_KEY') || '';
 const emailFrom = Deno.env.get('EMAIL_FROM') || '';
 const ownerAddress = Deno.env.get('OWNER_EMAIL') || '';
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
-async function send(to: string, email: Email) {
-  const res = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(10000), headers: { Authorization: `Bearer ${resendKey}`,'Content-Type': 'application/json' }, body: JSON.stringify({ from: emailFrom, to: [to], subject: email.subject, text: email.text }) });
+async function send(to: string, email: Email, idempotencyKey: string) {
+  // Retries network errors, 429 and 5xx; the idempotency key stops a retry delivering twice.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise(r => setTimeout(r, 1000 * 2 ** (attempt - 1)));
+    let status = 0;
+    try {
+      const res = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(10000), headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey }, body: JSON.stringify({ from: emailFrom, to: [to], subject: email.subject, text: email.text }) });
+      if (res.ok) return;
+      status = res.status;
+    } catch { /* network error: retry */ }
+    if (status && status !== 429 && status < 500) { console.error('booking email failed', status); return; }
+  }
   // Log the status only: never recipients or content.
-  if (!res.ok) console.error('booking email failed', res.status);
+  console.error('booking email failed after retries');
 }
 async function sendConfirmations(receipt: BookingReceipt, clientAddress: string, clientName: string) {
   if (!resendKey || !emailFrom) return;
@@ -20,7 +30,7 @@ async function sendConfirmations(receipt: BookingReceipt, clientAddress: string,
     // Claim the appointment first so a retried request can't send a second copy.
     const { data, error } = await supabase.from('appointments').update({ confirmation_emailed_at: new Date().toISOString() }).eq('reference', receipt.reference).is('confirmation_emailed_at', null).select('id');
     if (error || !data?.length) return;
-    await Promise.allSettled([send(clientAddress, clientEmail(receipt)), ownerAddress ? send(ownerAddress, ownerEmail(receipt, clientName)) : Promise.resolve()]);
+    await Promise.allSettled([send(clientAddress, clientEmail(receipt), `${receipt.reference}-client`), ownerAddress ? send(ownerAddress, ownerEmail(receipt, clientName), `${receipt.reference}-owner`) : Promise.resolve()]);
   } catch { console.error('booking email failed'); }
 }
 async function hash(text: string) { const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`${salt}:${text}`));return Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join(''); }

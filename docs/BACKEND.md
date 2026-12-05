@@ -65,5 +65,5 @@ The `book` function sends a plain-text confirmation to the client and, if `OWNER
 Emails are off until these Edge Function secrets are set:
 
 - `RESEND_API_KEY`: a Resend API key with sending access only.
-- `EMAIL_FROM`: e.g. `James Massage <bookings@jamesmassage.com.au>`, on a domain verified in Resend.
+- `EMAIL_FROM`: e.g. `James Massage <bookings@mail.jamesmassage.com.au>`, on a domain verified in Resend.
 - `OWNER_EMAIL` (optional): where new-booking notices go. Kept as a secret so it never appears in this public repository.
