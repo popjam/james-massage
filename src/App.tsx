@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Clock3,
   Flower2,
-  Heart,
   Leaf,
   LockKeyhole,
   MapPin,
@@ -97,24 +96,10 @@ export default function App() {
               alt=""
             />
             <div>
-              <p className="eyebrow">
-                TAKE A BREATH. YOU’RE IN THE RIGHT PLACE.
-              </p>
-              <h1>Want a massage?</h1>
-              <p className="intro-subtitle">
-                Let’s find a little space for you to unwind.
-              </p>
+              <h1>Book a massage</h1>
             </div>
           </div>
           <Booking />
-          <div className="reassurance">
-            <span>
-              <Heart size={16} /> Care that’s all about you
-            </span>
-            <span>
-              <Wallet size={16} /> Pay in person
-            </span>
-          </div>
         </main>
       )}
       <footer className="site-footer">
@@ -144,7 +129,7 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <ShieldCheck size={30} />
-            <h2 id="privacy-title">Your details, kept private.</h2>
+            <h2 id="privacy-title">Privacy</h2>
             <p>
               James uses your name and contact details to manage your
               appointment, and any information you choose to share to prepare
@@ -172,7 +157,7 @@ export default function App() {
               className="primary"
               onClick={() => setPrivacy(false)}
             >
-              Got it
+              Close
             </button>
           </section>
         </div>
@@ -300,17 +285,14 @@ function Booking() {
           <div className="success-icon">
             <Check size={32} />
           </div>
-          <p className="eyebrow">
-            {demo ? "PREVIEW COMPLETE" : "A LITTLE TIME, JUST FOR YOU"}
-          </p>
           <h2 ref={heading} tabIndex={-1}>
-            {demo ? "That’s how easy it is." : "You’re booked in."}
+            {demo ? "Sample booking complete" : "Booking confirmed"}
           </h2>
-          <p className="muted">
-            {demo
-              ? "This is a sample booking, not a real appointment."
-              : "Your appointment is confirmed. Save these details for later."}
-          </p>
+          {demo && (
+            <p className="muted">
+              This is a sample booking, not a real appointment.
+            </p>
+          )}
           <div className="receipt">
             <div>
               <Leaf size={19} />
@@ -341,7 +323,7 @@ function Booking() {
             </div>
           </div>
           <p className="small muted">
-            No confirmation email is sent. Your calendar is optional.
+            No confirmation email is sent.
           </p>
           <a
             className="primary"
@@ -400,23 +382,13 @@ function Booking() {
               <h2 ref={heading} tabIndex={-1}>
                 {
                   [
-                    "What feels right today?",
-                    "Make some time for you.",
-                    "Find your moment.",
-                    "A few details, then relax.",
+                    "Choose a massage",
+                    "Choose a duration",
+                    "Choose a time",
+                    "Your details",
                   ][step]
                 }
               </h2>
-              <p className="muted">
-                {
-                  [
-                    "Choose the massage your body’s asking for.",
-                    "One unrushed hour. All yours.",
-                    "Pick an available day and time.",
-                    "So James can prepare for your visit.",
-                  ][step]
-                }
-              </p>
             </div>
             {step === 0 && (
               <>
@@ -447,7 +419,6 @@ function Booking() {
                       </span>
                       <span className="treatment-copy">
                         <strong>{treatments[t].name}</strong>
-                        <span>{treatments[t].description}</span>
                         <small>
                           60 minutes <span>·</span> {money(treatments[t].price)}
                         </small>
@@ -473,15 +444,11 @@ function Booking() {
                     </span>
                     <span className="treatment-copy">
                       <strong>Scratch Therapy</strong>
-                      <span>A satisfying scratching experience.</span>
                       <small>60 minutes <span>·</span> {money(300)}</small>
                       <span className="coming-soon-label">Coming soon</span>
                     </span>
                   </button>
                 </div>
-                <p className="soft-note">
-                  <Heart size={16} /> A little less tension. A little more you.
-                </p>
               </>
             )}
             {step === 1 && chosen && (
@@ -510,8 +477,7 @@ function Booking() {
                 <div className="info-note">
                   <Wallet size={20} />
                   <p>
-                    <strong>Nothing to pay today.</strong>
-                    <span>Payment is taken in person at your appointment.</span>
+                    <span>Pay in person at your appointment.</span>
                   </p>
                 </div>
               </>
@@ -521,21 +487,16 @@ function Booking() {
                 {loading ? (
                   <div className="empty-state" role="status">
                     <span className="spinner" />
-                    Finding available moments…
+                    Loading times…
                   </div>
                 ) : slots.length === 0 ? (
                   <div className="empty-state">
                     <CalendarDays size={34} />
                     <h3>
                       {!configured && !demo
-                        ? "Bookings are opening soon."
-                        : "A little pause in the calendar."}
+                        ? "Online booking isn’t open yet"
+                        : "No available times"}
                     </h3>
-                    <p>
-                      {!configured && !demo
-                        ? "Online booking is not open yet. Please check back soon."
-                        : "There are no available times right now. Please check back for new slots."}
-                    </p>
                     <button
                       className="secondary"
                       onClick={() => void refresh()}
@@ -755,9 +716,6 @@ function Booking() {
                   {errors.consent && (
                     <span className="field-error">{errors.consent}</span>
                   )}
-                  <p className="small muted">
-                    <LockKeyhole size={13} /> Kept private. No account needed.
-                  </p>
                 </div>
               </form>
             )}
@@ -821,16 +779,11 @@ function Booking() {
                 </button>
               )}
             </div>
-            <p className="card-bottom-note">
-              {step === 3 ? (
-                "Location: to be provided · All prices in AUD"
-              ) : (
-                <>
-                  <Clock3 size={13} /> A few easy steps. A whole hour to switch
-                  off.
-                </>
-              )}
-            </p>
+            {step === 3 && (
+              <p className="card-bottom-note">
+                Location: to be provided · All prices in AUD
+              </p>
+            )}
           </div>
         </>
       )}

@@ -108,9 +108,7 @@ export default function Admin() {
           <div className="login-icon">
             <LockKeyhole size={30} />
           </div>
-          <p className="eyebrow">JUST FOR JAMES</p>
-          <h1>Your quiet corner.</h1>
-          <p className="muted">Appointments, availability and client notes.</p>
+          <h1>James’ login</h1>
           {demo ? (
             <>
               <div className="info-note">
@@ -280,9 +278,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     <main className="dashboard">
       <div className="dashboard-heading">
         <div>
-          <p className="eyebrow">YOUR PRACTICE, AT A GLANCE</p>
-          <h1>Hello, James.</h1>
-          <p>Make a little space for a good day.</p>
+          <h1>Dashboard</h1>
         </div>
         <button className="secondary compact" onClick={onLogout}>
           <LogOut size={16} /> Sign out
@@ -373,7 +369,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         {loading ? (
           <div className="empty-state">
             <span className="spinner" />
-            Loading your practice…
+            Loading…
           </div>
         ) : tab === "appointments" ? (
           <>
@@ -457,10 +453,9 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         ) : tab === "availability" ? (
           <div className="availability-layout">
             <form className="add-slot" onSubmit={create}>
-              <h2>Make a little space.</h2>
+              <h2>Add availability</h2>
               <p className="muted">
-                Add the exact times you’d like to offer. Every slot lasts one
-                hour.
+                Every slot lasts one hour.
               </p>
               <label className="field">
                 Date
@@ -513,8 +508,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                 <Plus size={18} />
               </button>
               <p className="small muted">
-                Leave as much time between slots as you like. Overlapping slots
-                are prevented.
+                Overlapping slots are prevented.
               </p>
             </form>
             <div className="available-list">

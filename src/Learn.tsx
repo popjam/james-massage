@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, ChevronDown, ExternalLink, Play, Search, Sparkles } from 'lucide-react';
+import { ChevronDown, ExternalLink, Play, Search } from 'lucide-react';
 import { Figure } from './BodyMap';
 import { sequences } from './learnSequences';
 import { media } from './learnMedia';
@@ -18,11 +18,11 @@ function MediaCard({id}:{id:string}) {
  return <article className="learn-video-card">
   <div className="learn-video-caption"><strong>{item.title}</strong><small>By {item.author}</small></div>
   <>
-   {loaded ? <div className="learn-player"><iframe src={item.embed} title={item.title} allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div> : <button className="learn-load-video" onClick={()=>setLoaded(true)} aria-label={`Watch here: ${item.title}`}><span className="media-play"><Play size={24}/></span><span>Watch here</span><small>Load video player</small></button>}
+   {loaded ? <div className="learn-player"><iframe src={item.embed} title={item.title} allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div> : <button className="learn-load-video" onClick={()=>setLoaded(true)} aria-label={`Watch here: ${item.title}`}><span className="media-play"><Play size={24}/></span><span>Watch here</span></button>}
    {loaded && <button className="learn-close-video" onClick={()=>setLoaded(false)}>Close video</button>}
   </>
   {item.note && <p className="media-note">{item.note}</p>}
-  <a className="learn-video-source" href={item.url} target="_blank" rel="noopener noreferrer">Source / open if playback fails <ExternalLink size={12}/></a>
+  <a className="learn-video-source" href={item.url} target="_blank" rel="noopener noreferrer">Source <ExternalLink size={12}/></a>
  </article>;
 }
 function MediaLinks({ids}:{ids:string[]}) {
@@ -39,20 +39,19 @@ export default function Learn() {
  const [query,setQuery]=useState('');
  const shown=sequences.filter(s=>[s.title,...s.muscles,s.assessment].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
  return <main className="learn-main">
-  <header className="learn-intro"><span className="learn-flower"><BookOpen size={29} strokeWidth={1.4}/><Sparkles size={18}/></span><p className="eyebrow">A LITTLE SPACE TO LEARN</p><h1>Learn, one sequence at a time.</h1><p>Your massage study companion. Explore the muscles, revisit an assessment and follow each sequence at your own pace.</p></header>
+  <header className="learn-intro"><h1>Learn</h1></header>
   <div className="learn-tools"><label className="learn-search"><Search size={19}/><input type="search" aria-label="Search sequences or muscles" placeholder="Find a sequence or muscle…" value={query} onChange={e=>setQuery(e.target.value)}/></label><span aria-live="polite">{shown.length} of 12 sequences</span></div>
-  <details className="learn-glossary"><summary>Course shorthand & how to use this guide <ChevronDown size={17}/></summary><p>Adapted from the supplied course sequence summaries (30.1–30.12). These are study notes for taught, supervised practice. Demonstrations are credited to their creators and may show a different variation; follow your course’s practical instructions.</p><dl>{Object.entries({'BL':'Broad long','BCF':'Broad cross fibres','DL':'Deep long','DC / DCF':'Deep cross fibres','PR':'Press release','TP / TPT / MTT':'Trigger point therapy (course terminology confirmed by James)','CFF / TF':'Cross-fibre friction / transverse friction','PNF':'Proprioceptive neuromuscular facilitation','IR / ER':'Internal / external rotation','ABd / ADd':'Abduction / adduction','Lx / Tx':'Lumbar / thoracic','ASIS / AIIS':'Anterior superior / inferior iliac spine'}).map(([term,meaning])=><div key={term}><dt>{term}</dt><dd>{meaning}</dd></div>)}</dl><p>Body thumbnails show the general region, not precise muscle boundaries or trigger-point locations. Videos load from their creators’ platforms when you select “Watch here”. Every demonstration has an in-page player; source links are retained for attribution and playback problems.</p></details>
+  <details className="learn-glossary"><summary>Course shorthand & how to use this guide <ChevronDown size={17}/></summary><p>Adapted from the supplied course sequence summaries (30.1–30.12). These are study notes for taught, supervised practice. Demonstrations are credited to their creators and may show a different variation; follow your course’s practical instructions.</p><dl>{Object.entries({'BL':'Broad long','BCF':'Broad cross fibres','DL':'Deep long','DC / DCF':'Deep cross fibres','PR':'Press release','TP / TPT / MTT':'Trigger point therapy (course terminology confirmed by James)','CFF / TF':'Cross-fibre friction / transverse friction','PNF':'Proprioceptive neuromuscular facilitation','IR / ER':'Internal / external rotation','ABd / ADd':'Abduction / adduction','Lx / Tx':'Lumbar / thoracic','ASIS / AIIS':'Anterior superior / inferior iliac spine'}).map(([term,meaning])=><div key={term}><dt>{term}</dt><dd>{meaning}</dd></div>)}</dl><p>Body thumbnails show the general region, not precise muscle boundaries or trigger-point locations.</p></details>
   <div className="sequence-list">{shown.map(s=><details className="sequence-card" key={s.id} id={`sequence-${s.id}`}>
    <summary><RegionPicture region={s.region}/><span className="sequence-heading"><span className="sequence-number">SEQUENCE {s.number}</span><h2>{s.title}</h2><span className="sequence-muscles">{s.muscles.join(' · ')}</span><span className="sequence-count">{s.steps.length} steps · assessment & stretches</span></span><ChevronDown className="sequence-chevron" size={23}/></summary>
    <div className="sequence-content">
     <div className="learn-preflight"><strong>Before you begin</strong><p>Confirm the presentation, history, consent and treatment plan. Briefly observe posterior and lateral views, compare sides, and palpate for tightness, resistance and pain.</p><p><strong>Position:</strong> {s.position}</p></div>
     <section><h3>01 <span>Local assessment</span></h3><p>{s.assessment}</p><p className="learn-secondary">{s.movement}</p><MediaLinks ids={s.assessments}/><MotionReferences ids={s.assessments} region={s.region}/></section>
     <section><h3>02 <span>Treatment sequence</span></h3>{s.caution && <p className="learn-caution">{s.caution}</p>}<ol className="treatment-steps">{s.steps.map((step,i)=><li key={i}>{step.group && step.group !== s.steps[i-1]?.group && <div className="learn-step-group">{step.group}</div>}<div className="learn-step-body"><span className="learn-step-number">{i+1}</span><div><h4>{step.technique}</h4>{step.contact && <span className="learn-step-contact">{step.contact}</span>}<p>{step.instruction}</p></div></div></li>)}</ol></section>
-    <section><h3>03 <span>Stretch demonstrations</span></h3><p className="learn-secondary">Use alongside the stretch instructions in the sequence. Variations are labelled below.</p><MediaLinks ids={s.stretches}/></section>
-    <p className="learn-source">Course reference {s.number} · Steps numbered consecutively for this guide. External demonstrations are supplementary resources, not course endorsements.</p>
+    <section><h3>03 <span>Stretch demonstrations</span></h3><MediaLinks ids={s.stretches}/></section>
+    <p className="learn-source">Course reference {s.number}</p>
    </div>
   </details>)}</div>
-  {!shown.length && <p className="learn-empty">No matching sequences. Try a region such as “shoulder” or a muscle such as “soleus”.</p>}
-  <p className="learn-ending">A little practice. A little more understanding.</p>
+  {!shown.length && <p className="learn-empty">No matching sequences.</p>}
  </main>;
 }

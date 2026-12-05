@@ -5,14 +5,10 @@ export const treatments = {
   relaxation: {
     name: "Relaxation",
     price: 100,
-    description: "Slow down. Unwind. Just breathe.",
-    detail: "Gentle, flowing massage to help you switch off and settle in.",
   },
   remedial: {
     name: "Remedial",
     price: 120,
-    description: "A little more attention where you need it.",
-    detail: "Focused massage for the areas that need some extra care.",
   },
 };
 export type Slot = {
