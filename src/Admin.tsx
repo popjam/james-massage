@@ -1,7 +1,5 @@
 import CopyContact from "./CopyContact";
-import { lazy, Suspense } from "react";
-const RemedialHistory = lazy(() => import("./RemedialHistory"));
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   CalendarDays,
@@ -11,12 +9,14 @@ import {
   LockKeyhole,
   LogOut,
   Mail,
+  MoveUpRight,
+  Pencil,
   Phone,
   Plus,
   RefreshCw,
   Repeat2,
   Search,
-  ShieldCheck,
+  Tag,
   Trash2,
   Users,
   X,
@@ -27,21 +27,45 @@ import {
   cancelAppointment,
   configured,
   db,
+  deleteClient,
+  deleteVoucher,
   demo,
   removeSlot,
   saveNotes,
+  saveVoucher,
 } from "./data";
 import {
   dateLabel,
   dayKey,
+  expiryDateKey,
+  googleCalendar,
+  melbourneEndOfDay,
   shortDate,
   timeLabel,
   treatments,
   type Appointment,
   type Client,
   type Slot,
+  type Treatment,
+  type Voucher,
 } from "./domain";
-type Data = { appointments: Appointment[]; clients: Client[]; slots: Slot[] };
+
+type Data = {
+  appointments: Appointment[];
+  clients: Client[];
+  slots: Slot[];
+  vouchers: Voucher[];
+};
+
+function randomVoucherCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  let out = "JM-";
+  for (const b of bytes) out += chars[b % chars.length];
+  return out;
+}
+
 export default function Admin() {
   const [allowed, setAllowed] = useState(false);
   const [checking, setChecking] = useState(Boolean(db));
@@ -112,11 +136,10 @@ export default function Admin() {
           {demo ? (
             <>
               <div className="info-note">
-                Explore the admin view with fictional clients. Changes last only
-                until this page is refreshed.
+                Sample admin mode. Changes reset on refresh.
               </div>
               <button className="primary" onClick={() => setAllowed(true)}>
-                Explore sample admin <ChevronRight size={18} />
+                Open sample admin <ChevronRight size={18} />
               </button>
             </>
           ) : configured ? (
@@ -170,17 +193,19 @@ export default function Admin() {
     />
   );
 }
+
 function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [data, setData] = useState<Data>({
     appointments: [],
     clients: [],
     slots: [],
+    vouchers: [],
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"appointments" | "availability" | "clients">(
-    "appointments",
-  );
+  const [tab, setTab] = useState<
+    "appointments" | "availability" | "clients" | "vouchers"
+  >("appointments");
   const [past, setPast] = useState(false);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Appointment | null>(null);
@@ -193,10 +218,33 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [notice, setNotice] = useState("");
   const [remove, setRemove] = useState<Slot | null>(null);
   const [removeSeries, setRemoveSeries] = useState(false);
+
+  // Voucher form state
+  const [editingCode, setEditingCode] = useState<string | null>(null);
+  const [vCode, setVCode] = useState("");
+  const [vPercent, setVPercent] = useState("20");
+  const [vExpires, setVExpires] = useState("");
+  const [vMaxUses, setVMaxUses] = useState("");
+  const [vMaxPerClient, setVMaxPerClient] = useState("");
+  const [vTreatment, setVTreatment] = useState<"" | Treatment>("");
+  const [vNote, setVNote] = useState("");
+  const [vActive, setVActive] = useState(true);
+  const [removingVoucher, setRemovingVoucher] = useState<Voucher | null>(null);
+
+  const removeBackdropDown = useRef(false);
+  const voucherBackdropDown = useRef(false);
+
   async function refresh() {
     setError("");
     try {
-      setData(await adminData());
+      const fresh = await adminData();
+      setData(fresh);
+      setSelected((prev) =>
+        prev ? fresh.appointments.find((a) => a.id === prev.id) || null : null,
+      );
+      setSelectedClient((prev) =>
+        prev ? fresh.clients.find((c) => c.id === prev.id) || null : null,
+      );
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -206,6 +254,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   useEffect(() => {
     void refresh();
   }, []);
+
   const upcoming = data.appointments
     .filter(
       (a) =>
@@ -241,6 +290,114 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         ),
     )
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+
+  const voucherUses = new Map<string, number>();
+  for (const a of data.appointments) {
+    if (a.status === "confirmed" && a.discount_code) {
+      voucherUses.set(
+        a.discount_code,
+        (voucherUses.get(a.discount_code) || 0) + 1,
+      );
+    }
+  }
+
+  function resetVoucherForm() {
+    setEditingCode(null);
+    setVCode("");
+    setVPercent("20");
+    setVExpires("");
+    setVMaxUses("");
+    setVMaxPerClient("");
+    setVTreatment("");
+    setVNote("");
+    setVActive(true);
+  }
+
+  function startEditVoucher(v: Voucher) {
+    setEditingCode(v.code);
+    setVCode(v.code);
+    setVPercent(String(v.percent_off));
+    setVExpires(expiryDateKey(v.expires_at));
+    setVMaxUses(v.max_uses !== null ? String(v.max_uses) : "");
+    setVMaxPerClient(
+      v.max_uses_per_client !== null ? String(v.max_uses_per_client) : "",
+    );
+    setVTreatment(v.treatment || "");
+    setVNote(v.note || "");
+    setVActive(v.active);
+    setError("");
+    setNotice("");
+  }
+
+  async function submitVoucher(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const percent = Number(vPercent);
+      const maxUses = vMaxUses.trim() ? Number(vMaxUses) : null;
+      const maxPerClient = vMaxPerClient.trim() ? Number(vMaxPerClient) : null;
+      const expiresAt = vExpires.trim() ? melbourneEndOfDay(vExpires.trim()) : null;
+      await saveVoucher(
+        {
+          code: editingCode || vCode,
+          percent_off: percent,
+          active: editingCode ? vActive : true,
+          expires_at: expiresAt,
+          max_uses: maxUses,
+          max_uses_per_client: maxPerClient,
+          treatment: vTreatment || null,
+          note: vNote,
+        },
+        !editingCode,
+      );
+      setNotice(editingCode ? "Voucher updated." : "Voucher created.");
+      resetVoucherForm();
+      await refresh();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleVoucherActive(v: Voucher) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await saveVoucher({ ...v, active: !v.active }, false);
+      setNotice(v.active ? `${v.code} paused.` : `${v.code} activated.`);
+      if (editingCode === v.code) setVActive(!v.active);
+      await refresh();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmDeleteVoucher() {
+    if (!removingVoucher || busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await deleteVoucher(removingVoucher.code);
+      if (editingCode === removingVoucher.code) resetVoucherForm();
+      setNotice(`${removingVoucher.code} deleted.`);
+      setRemovingVoucher(null);
+      await refresh();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function create(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
@@ -274,6 +431,13 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
       setBusy(false);
     }
   }
+
+  const filteredClients = data.clients.filter((c) =>
+    `${c.name} ${c.email} ${c.phone}`
+      .toLowerCase()
+      .includes(search.toLowerCase()),
+  );
+
   return (
     <main className="dashboard">
       <div className="dashboard-heading">
@@ -325,28 +489,33 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           role="tablist"
           aria-label="Practice management"
         >
-          {(["appointments", "availability", "clients"] as const).map((t) => (
-            <button
-              role="tab"
-              aria-selected={tab === t}
-              key={t}
-              className={tab === t ? "active" : ""}
-              onClick={() => {
-                setTab(t);
-                setSearch("");
-                setNotice("");
-              }}
-            >
-              {t === "appointments" ? (
-                <CalendarDays size={18} />
-              ) : t === "availability" ? (
-                <Clock3 size={18} />
-              ) : (
-                <Users size={18} />
-              )}
-              <span>{t[0].toUpperCase() + t.slice(1)}</span>
-            </button>
-          ))}
+          {(["appointments", "availability", "clients", "vouchers"] as const).map(
+            (t) => (
+              <button
+                role="tab"
+                aria-selected={tab === t}
+                key={t}
+                className={tab === t ? "active" : ""}
+                onClick={() => {
+                  setTab(t);
+                  setSearch("");
+                  setNotice("");
+                  setError("");
+                }}
+              >
+                {t === "appointments" ? (
+                  <CalendarDays size={18} />
+                ) : t === "availability" ? (
+                  <Clock3 size={18} />
+                ) : t === "clients" ? (
+                  <Users size={18} />
+                ) : (
+                  <Tag size={18} />
+                )}
+                <span>{t[0].toUpperCase() + t.slice(1)}</span>
+              </button>
+            ),
+          )}
           <button
             className="icon-button refresh"
             onClick={() => void refresh()}
@@ -392,7 +561,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                 <Search size={17} />
                 <input
                   aria-label="Search appointments"
-                  placeholder="Find a client…"
+                  placeholder="Search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -431,7 +600,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                       <small>
                         {a.status === "cancelled"
                           ? "Cancelled"
-                          : a.body_parts || "Relaxation massage"}
+                          : a.body_parts ||
+                            `${treatments[a.treatment].name} massage`}
                       </small>
                     </span>
                     <ChevronRight size={19} />
@@ -443,8 +613,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                     search
                       ? "No matching appointments."
                       : past
-                        ? "No past appointments yet."
-                        : "A little breathing room. No upcoming appointments."
+                        ? "No past appointments."
+                        : "No appointments."
                   }
                 />
               )}
@@ -454,9 +624,6 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           <div className="availability-layout">
             <form className="add-slot" onSubmit={create}>
               <h2>Add availability</h2>
-              <p className="muted">
-                Every slot lasts one hour.
-              </p>
               <label className="field">
                 Date
                 <input
@@ -468,7 +635,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                 />
               </label>
               <label className="field">
-                Start time · Melbourne
+                Start time
                 <input
                   type="time"
                   required
@@ -497,19 +664,12 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                     value={weeks}
                     onChange={(e) => setWeeks(Number(e.target.value))}
                   />
-                  <small>
-                    Includes the first slot. You can remove individual weeks
-                    later.
-                  </small>
                 </label>
               )}
               <button className="primary" disabled={busy}>
                 {busy ? "Adding…" : "Add availability"}
                 <Plus size={18} />
               </button>
-              <p className="small muted">
-                Overlapping slots are prevented.
-              </p>
             </form>
             <div className="available-list">
               <h3>
@@ -539,32 +699,27 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                   </div>
                 ))
               ) : (
-                <Empty label="No open slots. Add a time to get started." />
+                <Empty label="No available slots." />
               )}
             </div>
           </div>
-        ) : (
+        ) : tab === "clients" ? (
           <>
             <div className="panel-toolbar">
-              <h2>Your clients</h2>
+              <h2>Clients</h2>
               <label className="search">
                 <Search size={17} />
                 <input
                   aria-label="Search clients"
-                  placeholder="Name, email or phone…"
+                  placeholder="Search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </label>
             </div>
-            <div className="client-list">
-              {data.clients
-                .filter((c) =>
-                  `${c.name} ${c.email} ${c.phone}`
-                    .toLowerCase()
-                    .includes(search.toLowerCase()),
-                )
-                .map((c) => (
+            {filteredClients.length ? (
+              <div className="client-list">
+                {filteredClients.map((c) => (
                   <button
                     className="client-row"
                     key={c.id}
@@ -578,16 +733,232 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                     <ChevronRight size={18} />
                   </button>
                 ))}
-            </div>
+              </div>
+            ) : (
+              <Empty label={search ? "No matching clients." : "No clients."} />
+            )}
           </>
+        ) : (
+          <div className="availability-layout">
+            <form className="add-slot voucher-form" onSubmit={submitVoucher}>
+              <div className="voucher-form-heading">
+                <h2>{editingCode ? `Edit ${editingCode}` : "Create voucher"}</h2>
+                {editingCode && (
+                  <button
+                    type="button"
+                    className="text-button small"
+                    onClick={resetVoucherForm}
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+              <div className="field">
+                <label htmlFor="voucher-code">Code</label>
+                <div className="voucher-code-row">
+                  <input
+                    id="voucher-code"
+                    required
+                    maxLength={40}
+                    disabled={Boolean(editingCode) || busy}
+                    value={vCode}
+                    onChange={(e) => setVCode(e.target.value.toUpperCase())}
+                    placeholder="WELCOME20"
+                    autoComplete="off"
+                  />
+                  {!editingCode && (
+                    <button
+                      type="button"
+                      className="secondary compact"
+                      disabled={busy}
+                      onClick={() => setVCode(randomVoucherCode())}
+                    >
+                      Generate
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="field-pair">
+                <label className="field">
+                  Discount (%)
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    required
+                    disabled={busy}
+                    value={vPercent}
+                    onChange={(e) => setVPercent(e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  Massage type
+                  <select
+                    disabled={busy}
+                    value={vTreatment}
+                    onChange={(e) =>
+                      setVTreatment(e.target.value as "" | Treatment)
+                    }
+                  >
+                    <option value="">All</option>
+                    <option value="relaxation">Relaxation</option>
+                    <option value="remedial">Remedial</option>
+                  </select>
+                </label>
+              </div>
+              <label className="field">
+                Expires
+                <input
+                  type="date"
+                  disabled={busy}
+                  value={vExpires}
+                  onChange={(e) => setVExpires(e.target.value)}
+                />
+              </label>
+              <div className="field-pair">
+                <label className="field">
+                  Total uses
+                  <input
+                    type="number"
+                    min={1}
+                    disabled={busy}
+                    value={vMaxUses}
+                    placeholder="Unlimited"
+                    onChange={(e) => setVMaxUses(e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  Uses per person
+                  <input
+                    type="number"
+                    min={1}
+                    disabled={busy}
+                    value={vMaxPerClient}
+                    placeholder="Unlimited"
+                    onChange={(e) => setVMaxPerClient(e.target.value)}
+                  />
+                </label>
+              </div>
+              <label className="field">
+                Note
+                <input
+                  type="text"
+                  maxLength={500}
+                  disabled={busy}
+                  value={vNote}
+                  placeholder="Optional"
+                  onChange={(e) => setVNote(e.target.value)}
+                />
+              </label>
+              {editingCode && (
+                <label className="consent">
+                  <input
+                    type="checkbox"
+                    checked={vActive}
+                    disabled={busy}
+                    onChange={(e) => setVActive(e.target.checked)}
+                  />
+                  <span>Active</span>
+                </label>
+              )}
+              <button className="primary" disabled={busy}>
+                {busy
+                  ? "Saving…"
+                  : editingCode
+                    ? "Save voucher"
+                    : "Create voucher"}
+                {editingCode ? <Check size={18} /> : <Plus size={18} />}
+              </button>
+            </form>
+            <div className="available-list">
+              <h3>
+                Vouchers <span>{data.vouchers.length}</span>
+              </h3>
+              {data.vouchers.length ? (
+                data.vouchers.map((v) => {
+                  const used = voucherUses.get(v.code) || 0;
+                  const expired = Boolean(
+                    v.expires_at &&
+                      new Date(v.expires_at).getTime() <= Date.now(),
+                  );
+                  const exhausted = v.max_uses !== null && used >= v.max_uses;
+                  const status = !v.active
+                    ? "Paused"
+                    : expired
+                      ? "Expired"
+                      : exhausted
+                        ? "Used up"
+                        : "Active";
+                  const statusClass =
+                    status === "Active" ? "status-active" : "status-inactive";
+                  return (
+                    <div className="voucher-row" key={v.code}>
+                      <div className="voucher-row-top">
+                        <CopyContact value={v.code} label="voucher code">
+                          <Tag size={15} />
+                        </CopyContact>
+                        <span className={`voucher-status ${statusClass}`}>
+                          {status}
+                        </span>
+                      </div>
+                      <div className="voucher-meta">
+                        <span>{v.percent_off}% off</span>
+                        {v.treatment && (
+                          <span>{treatments[v.treatment].name} only</span>
+                        )}
+                        <span>
+                          {v.max_uses !== null
+                            ? `${used} / ${v.max_uses} uses`
+                            : `${used} ${used === 1 ? "use" : "uses"}`}
+                        </span>
+                        {v.max_uses_per_client !== null && (
+                          <span>{v.max_uses_per_client} per person</span>
+                        )}
+                        {v.expires_at && (
+                          <span>
+                            Expires {shortDate(new Date(new Date(v.expires_at).getTime() - 1000).toISOString())}
+                          </span>
+                        )}
+                      </div>
+                      {v.note && <p className="voucher-note">{v.note}</p>}
+                      <div className="voucher-actions">
+                        <button
+                          type="button"
+                          className="text-button small"
+                          disabled={busy}
+                          onClick={() => void toggleVoucherActive(v)}
+                        >
+                          {v.active ? "Pause" : "Activate"}
+                        </button>
+                        <button
+                          type="button"
+                          className="text-button small"
+                          disabled={busy}
+                          onClick={() => startEditVoucher(v)}
+                        >
+                          <Pencil size={13} /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="text-button small danger"
+                          disabled={busy}
+                          onClick={() => setRemovingVoucher(v)}
+                        >
+                          <Trash2 size={13} /> Delete
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <Empty label="No vouchers." />
+              )}
+            </div>
+          </div>
         )}
       </section>
-      <p className="admin-footnote">
-        <ShieldCheck size={15} /> Your private practice space · All times shown
-        in Melbourne time
-      </p>
       {(selected || selectedClient) && (
-        <AppointmentPanel
+        <ClientPanel
           key={selected?.id || selectedClient?.id}
           appointment={selected}
           client={selected?.clients || selectedClient!}
@@ -606,7 +977,22 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         />
       )}
       {remove && (
-        <div className="modal-backdrop">
+        <div
+          className="modal-backdrop"
+          onPointerDown={(e) => {
+            removeBackdropDown.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            if (
+              removeBackdropDown.current &&
+              e.target === e.currentTarget &&
+              !busy
+            ) {
+              setRemove(null);
+            }
+            removeBackdropDown.current = false;
+          }}
+        >
           <section
             className="modal"
             role="dialog"
@@ -624,10 +1010,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                   checked={removeSeries}
                   onChange={(e) => setRemoveSeries(e.target.checked)}
                 />
-                <span>
-                  Also remove later available slots in this weekly series.
-                  Existing appointments will stay.
-                </span>
+                <span>Also remove later slots in this series.</span>
               </label>
             )}
             <div className="modal-actions">
@@ -650,9 +1033,57 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           </section>
         </div>
       )}
+      {removingVoucher && (
+        <div
+          className="modal-backdrop"
+          onPointerDown={(e) => {
+            voucherBackdropDown.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            if (
+              voucherBackdropDown.current &&
+              e.target === e.currentTarget &&
+              !busy
+            ) {
+              setRemovingVoucher(null);
+            }
+            voucherBackdropDown.current = false;
+          }}
+        >
+          <section
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="remove-voucher-title"
+          >
+            <h2 id="remove-voucher-title">Delete {removingVoucher.code}?</h2>
+            <p>
+              Past bookings that used this voucher will stay unchanged.
+            </p>
+            <div className="modal-actions">
+              <button
+                data-dialog-close
+                className="secondary"
+                onClick={() => setRemovingVoucher(null)}
+                disabled={busy}
+              >
+                Cancel
+              </button>
+              <button
+                className="primary danger-button"
+                onClick={() => void confirmDeleteVoucher()}
+                disabled={busy}
+              >
+                Delete voucher
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   );
 }
+
 function Empty({ label }: { label: string }) {
   return (
     <div className="empty-state">
@@ -661,11 +1092,7 @@ function Empty({ label }: { label: string }) {
     </div>
   );
 }
-function AppointmentPanel(props: Parameters<typeof ClientPanel>[0]) {
-  return props.appointment?.treatment === 'remedial'
-    ? <Suspense fallback={<div className="modal-backdrop"><div className="modal" role="status">Loading history form…</div></div>}><RemedialHistory {...props} appointment={props.appointment}/></Suspense>
-    : <ClientPanel {...props}/>;
-}
+
 function ClientPanel({
   appointment,
   client,
@@ -690,8 +1117,24 @@ function ClientPanel({
   const [error, setError] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [reopen, setReopen] = useState(false);
+  const [deletingClient, setDeletingClient] = useState(false);
+  const [reopenDeletedSlots, setReopenDeletedSlots] = useState(false);
   const [discard, setDiscard] = useState(false);
+  const backdropDown = useRef(false);
   const dirty = session !== savedSession || notes !== savedNotes;
+
+  const upcomingConfirmedCount = history.filter(
+    (a) =>
+      a.status === "confirmed" &&
+      new Date(a.slots.starts_at).getTime() > Date.now(),
+  ).length;
+
+  function requestClose() {
+    if (busy) return;
+    if (dirty) setDiscard(true);
+    else onClose();
+  }
+
   async function save() {
     setBusy(true);
     setNotice("");
@@ -725,6 +1168,19 @@ function ClientPanel({
       setBusy(false);
     }
   }
+  async function confirmDeleteClient() {
+    setBusy(true);
+    setError("");
+    try {
+      await deleteClient(client.id, reopenDeletedSlots);
+      await onSaved();
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   useEffect(() => {
     const fn = (e: BeforeUnloadEvent) => {
       if (dirty) {
@@ -734,8 +1190,35 @@ function ClientPanel({
     window.addEventListener("beforeunload", fn);
     return () => window.removeEventListener("beforeunload", fn);
   }, [dirty]);
+
+  const calendarUrl = appointment
+    ? googleCalendar(
+        {
+          reference: appointment.reference,
+          treatment: appointment.treatment,
+          price: appointment.price,
+          starts_at: appointment.slots.starts_at,
+          ends_at: appointment.slots.ends_at,
+          discount_code: appointment.discount_code,
+          discount_percent: appointment.discount_percent,
+        },
+        { clientName: client.name },
+      )
+    : "";
+
   return (
-    <div className="modal-backdrop drawer-backdrop">
+    <div
+      className="modal-backdrop drawer-backdrop"
+      onPointerDown={(e) => {
+        backdropDown.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (backdropDown.current && e.target === e.currentTarget) {
+          requestClose();
+        }
+        backdropDown.current = false;
+      }}
+    >
       <aside
         className="client-drawer"
         role="dialog"
@@ -750,15 +1233,19 @@ function ClientPanel({
             className="icon-button"
             aria-label="Close client details"
             disabled={busy}
-            onClick={() => (dirty ? setDiscard(true) : onClose())}
+            onClick={requestClose}
           >
             <X size={22} />
           </button>
         </div>
         <h2 id="client-name">{client.name}</h2>
         <div className="client-contact">
-          <CopyContact value={client.phone} label="phone number"><Phone size={16} /></CopyContact>
-          <CopyContact value={client.email} label="email address"><Mail size={16} /></CopyContact>
+          <CopyContact value={client.phone} label="phone number">
+            <Phone size={16} />
+          </CopyContact>
+          <CopyContact value={client.email} label="email address">
+            <Mail size={16} />
+          </CopyContact>
         </div>
         {appointment && (
           <>
@@ -766,7 +1253,12 @@ function ClientPanel({
               <strong>
                 {treatments[appointment.treatment].name} · ${appointment.price}
               </strong>
-              {appointment.discount_code && <span>{appointment.discount_code} · {appointment.discount_percent}% off</span>}
+              {appointment.discount_code && (
+                <span>
+                  {appointment.discount_code} · {appointment.discount_percent}%
+                  off
+                </span>
+              )}
               <span>{dateLabel(appointment.slots.starts_at)}</span>
               <span>
                 {timeLabel(appointment.slots.starts_at)} –{" "}
@@ -775,9 +1267,21 @@ function ClientPanel({
               <small>
                 {appointment.reference} · {appointment.status}
               </small>
+              {appointment.status !== "cancelled" && (
+                <a
+                  className="secondary compact drawer-calendar-btn"
+                  href={calendarUrl}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <CalendarDays size={15} />
+                  Add to Google Calendar
+                  <MoveUpRight size={14} />
+                </a>
+              )}
             </div>
             <section className="intake">
-              <h3>From your client</h3>
+              <h3>Booking notes</h3>
               {appointment.body_parts && (
                 <p>
                   <strong>Focus areas</strong>
@@ -785,12 +1289,12 @@ function ClientPanel({
                 </p>
               )}
               <p>
-                <strong>Before the session</strong>
-                {appointment.intake_notes || "No additional notes shared."}
+                <strong>Notes</strong>
+                {appointment.intake_notes || "None"}
               </p>
             </section>
             <label className="field">
-              Private session notes
+              Session notes
               <textarea
                 rows={5}
                 maxLength={20000}
@@ -799,16 +1303,12 @@ function ClientPanel({
                   setSession(e.target.value);
                   setNotice("");
                 }}
-                placeholder="Treatment, observations and follow-up…"
               />
-              <small>
-                Only for this appointment. Never visible to the client.
-              </small>
             </label>
           </>
         )}
         <label className="field">
-          Private client notes
+          Client notes
           <textarea
             rows={4}
             maxLength={20000}
@@ -817,9 +1317,7 @@ function ClientPanel({
               setNotes(e.target.value);
               setNotice("");
             }}
-            placeholder="Ongoing preferences and things to remember…"
           />
-          <small>Stay with this client across appointments.</small>
         </label>
         {notice && (
           <p className="saved-message" role="status">
@@ -837,33 +1335,37 @@ function ClientPanel({
           disabled={busy || !dirty}
           onClick={() => void save()}
         >
-          {busy ? "Saving…" : "Save private notes"}
+          {busy ? "Saving…" : "Save notes"}
           <LockKeyhole size={16} />
         </button>
         <section className="client-history">
           <h3>Appointment history</h3>
-          {[...history]
-            .sort((a, b) => b.slots.starts_at.localeCompare(a.slots.starts_at))
-            .map((a) => (
-              <button
-                disabled={dirty || busy}
-                key={a.id}
-                className={appointment?.id === a.id ? "active" : ""}
-                onClick={() => onSelect(a)}
-              >
-                <span>
-                  {shortDate(a.slots.starts_at)}
-                  <small>
-                    {treatments[a.treatment].name} · {a.status}
-                  </small>
-                </span>
-                <ChevronRight size={16} />
-              </button>
-            ))}
+          {history.length ? (
+            [...history]
+              .sort((a, b) =>
+                b.slots.starts_at.localeCompare(a.slots.starts_at),
+              )
+              .map((a) => (
+                <button
+                  disabled={dirty || busy}
+                  key={a.id}
+                  className={appointment?.id === a.id ? "active" : ""}
+                  onClick={() => onSelect(a)}
+                >
+                  <span>
+                    {shortDate(a.slots.starts_at)}
+                    <small>
+                      {treatments[a.treatment].name} · {a.status}
+                    </small>
+                  </span>
+                  <ChevronRight size={16} />
+                </button>
+              ))
+          ) : (
+            <p className="small muted">No appointments.</p>
+          )}
           {dirty && (
-            <p className="small muted">
-              Save your notes before opening another session.
-            </p>
+            <p className="small muted">Save notes before switching.</p>
           )}
         </section>
         {appointment?.status === "confirmed" &&
@@ -873,23 +1375,24 @@ function ClientPanel({
                 <button
                   className="text-button danger"
                   disabled={dirty || busy}
-                  onClick={() => setCancelling(true)}
+                  onClick={() => {
+                    setCancelling(true);
+                    setDeletingClient(false);
+                  }}
                 >
                   Cancel appointment
                 </button>
               ) : (
                 <>
                   <h3>Cancel this appointment?</h3>
-                  <p className="small">
-                    No email will be sent. Please contact the client yourself.
-                  </p>
+                  <p className="small">No email is sent to the client.</p>
                   <label className="consent">
                     <input
                       type="checkbox"
                       checked={reopen}
                       onChange={(e) => setReopen(e.target.checked)}
                     />
-                    <span>Make this time available to book again.</span>
+                    <span>Reopen this time slot</span>
                   </label>
                   <div className="modal-actions">
                     <button
@@ -911,6 +1414,58 @@ function ClientPanel({
               )}
             </div>
           )}
+        <div className="cancel-area">
+          {!deletingClient ? (
+            <button
+              className="text-button danger"
+              disabled={dirty || busy}
+              onClick={() => {
+                setDeletingClient(true);
+                setCancelling(false);
+              }}
+            >
+              Delete client profile
+            </button>
+          ) : (
+            <>
+              <h3>Delete {client.name}?</h3>
+              <p className="small">
+                {history.length
+                  ? `This permanently deletes this client and their ${history.length} ${history.length === 1 ? "appointment" : "appointments"}.`
+                  : "This permanently deletes this client profile."}
+              </p>
+              {upcomingConfirmedCount > 0 && (
+                <label className="consent">
+                  <input
+                    type="checkbox"
+                    checked={reopenDeletedSlots}
+                    onChange={(e) => setReopenDeletedSlots(e.target.checked)}
+                  />
+                  <span>
+                    Reopen {upcomingConfirmedCount} upcoming booked{" "}
+                    {upcomingConfirmedCount === 1 ? "slot" : "slots"}
+                  </span>
+                </label>
+              )}
+              <div className="modal-actions">
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => setDeletingClient(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="primary danger-button"
+                  disabled={busy}
+                  onClick={() => void confirmDeleteClient()}
+                >
+                  Delete client
+                </button>
+              </div>
+            </>
+          )}
+        </div>
         {discard && (
           <div className="discard-notice" role="alert">
             <strong>You have unsaved notes.</strong>

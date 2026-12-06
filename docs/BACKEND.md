@@ -39,15 +39,13 @@ Use only explicitly designated test records, then remove them through the dashbo
 
 Agree a record retention policy with the owner before collecting real intake/health data. Arrange periodic database backups/exports outside the public repository; backup availability depends on the Supabase plan. Client identity is matched by phone number alone, with Australian +61 and domestic formats normalised to the same number. The database enforces one client per phone number. The public form never updates existing identity/private notes. Correct or merge client records through the authenticated provider dashboard as needed.
 
-## Remedial session histories
+## Remedial notes
 
-Migration `202609210001_remedial_history.sql` adds a client `history_profile` and an appointment `remedial_form` snapshot. Existing private client notes and session notes are retained. Only the existing allowlisted administrator can read/save histories; public booking inputs cannot write them. `save_remedial_history` atomically saves the form and private notes, optionally updating reusable client essentials. Revision checks reject stale edits (including changes through the older private-note editor).
+Migrations `202609210001_remedial_history.sql` and `202609210002_all_essentials.sql` added `history_profile` and `remedial_form` columns, which remain in the database for backwards compatibility. In the admin UI, remedial appointments currently use the same simple side panel and session/client note boxes as relaxation appointments.
 
-Open a remedial appointment to complete the form. Save before navigating away. Drawings use original SVG body outlines and red coordinate strokes, with a single-view zoom, undo and clear. Signatures are manual drawings; consent is session-specific, starts unchecked and is not copied from booking consent. Existing contact details and reusable essentials prefill new forms; examination results, consent and drawings do not carry forward. Free-text booking notes are shown verbatim and are not interpreted into medical facts. Older forms retain their own essentials snapshot; turn off “Use these essentials for future forms” when editing historical details. Recorded contact fields are snapshots and do not change the client’s unique booking identity.
+## Vouchers and client deletion
 
-Clinical prompts describe observations rather than diagnose conditions. References: https://www.ncbi.nlm.nih.gov/books/NBK585755/ and https://pubmed.ncbi.nlm.nih.gov/18246899/. The supplied course photos guided field coverage; original photographs and real client records are not included in the public repository.
-
-Migration `202609210002_all_essentials.sql` expands carry-forward to every item in section 01, including recorded contact snapshots, visit type, health understanding, caution flags and caution details. The save preference is retained with each form. New forms always default their date and duration from the booked slot rather than the previous session; saved forms keep their recorded values. Gender uses Male/Female/Other (legacy text is preserved), and duration offers 30/45/60/75/90/120 minutes plus any existing non-standard duration. Address entry remains manual at the owner's request; no external address lookup is connected. Existing body outlines were retained because no suitable openly licensed four-view replacement was found.
+Migration `202612060001_vouchers_delete_client_gcal.sql` extends `public.discount_codes` with expiry (`expires_at`), total use cap (`max_uses`), per-person use cap (`max_uses_per_client`, matched by normalized phone number), massage type filter (`treatment`), and private `note`. It adds admin-only RPCs `save_voucher`, `delete_voucher`, and `delete_client`, plus admin-only `SELECT` RLS on `discount_codes` (`anon` remains denied). Usage counts count `confirmed` appointments so cancelling a booking frees that use. `delete_client` permanently deletes the client and their appointments and optionally reopens future booked slots.
 
 ## Keeping the free project awake
 
@@ -67,3 +65,22 @@ Emails are off until these Edge Function secrets are set:
 - `RESEND_API_KEY`: a Resend API key with sending access only.
 - `EMAIL_FROM`: e.g. `James Massage <bookings@mail.jamesmassage.com.au>`, on a domain verified in Resend.
 - `OWNER_EMAIL` (optional): where new-booking notices go. Kept as a secret so it never appears in this public repository.
+
+## Automatic Google Calendar sync
+
+When configured, the `book` Edge Function automatically inserts each new appointment into James's Google Calendar using a Google Cloud Service Account (no OAuth refresh-token expiry).
+
+Calendar events contain only the massage type, client name, start/end time (`Australia/Melbourne`), price/discount, and booking reference. Intake notes, focus areas, phone numbers, and email addresses are never sent to Google. `appointments.google_calendar_synced_at` (migration `202612060001_vouchers_delete_client_gcal.sql`) is claimed before inserting so retried bookings never create duplicate events. A failed sync never fails the booking.
+
+To enable it:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create (or select) a project and enable the **Google Calendar API**.
+2. Go to **IAM & Admin → Service Accounts**, create a service account (e.g. `james-massage-calendar`), open the **Keys** tab, and create a **JSON** key file.
+3. Open **Google Calendar** on the web, open **Settings and sharing** for the calendar you want bookings added to (your primary calendar or a dedicated "James Massage" calendar):
+   - Under **Share with specific people or groups**, add the service account's `client_email` (ends in `.iam.gserviceaccount.com`) with **Make changes to events** permission.
+   - Under **Integrate calendar**, copy the **Calendar ID** (your Gmail address for your primary calendar, or the `...@group.calendar.google.com` ID for a dedicated calendar).
+4. Set these two Supabase Edge Function secrets (never commit the JSON key to git):
+   - `GOOGLE_CALENDAR_ID`: the Calendar ID from step 3.
+   - `GOOGLE_SERVICE_ACCOUNT_JSON`: the contents of the downloaded JSON key file (at minimum `client_email` and `private_key`).
+5. Apply migration `202612060001_vouchers_delete_client_gcal.sql` and redeploy the `book` Edge Function (`supabase functions deploy book`).
+

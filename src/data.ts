@@ -1,4 +1,3 @@
-import { profileFromHistory } from "./history";
 import { createClient } from "@supabase/supabase-js";
 import {
   addDays,
@@ -13,6 +12,7 @@ import {
   type Quote,
   type Slot,
   type Treatment,
+  type Voucher,
 } from "./domain";
 const url = import.meta.env.VITE_SUPABASE_URL || "";
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
@@ -79,6 +79,19 @@ let appointments: Appointment[] = [sampleSlots[0], pastSlot].map((slot, i) => ({
   slots: slot,
   clients: sampleClient,
 }));
+let vouchers: Voucher[] = [
+  {
+    code: "FAMILY",
+    percent_off: 100,
+    active: true,
+    expires_at: null,
+    max_uses: null,
+    max_uses_per_client: null,
+    treatment: null,
+    note: "",
+    created_at: new Date().toISOString(),
+  },
+];
 function requireDB() {
   if (!db)
     throw new Error(
@@ -121,8 +134,10 @@ export async function book(
   if (demo) {
     if (!(await availableSlots()).some((s) => s.id === slot.id))
       throw new Error("That time has just been booked. Please choose another.");
-    const quote = await quoteBooking(treatment, discountCode);
-    const existing = clients.find(c => normalizePhone(c.phone) === normalizePhone(details.phone));
+    const quote = await quoteBooking(treatment, discountCode, details.phone);
+    const existing = clients.find(
+      (c) => normalizePhone(c.phone) === normalizePhone(details.phone),
+    );
     const c: Client = existing || {
       id: crypto.randomUUID(),
       name: details.name.trim(),
@@ -179,6 +194,7 @@ export async function adminData(): Promise<{
   appointments: Appointment[];
   clients: Client[];
   slots: Slot[];
+  vouchers: Voucher[];
 }> {
   if (demo)
     return {
@@ -188,21 +204,23 @@ export async function adminData(): Promise<{
       })),
       clients: [...clients],
       slots: [...slots],
+      vouchers: [...vouchers],
     };
   const supabase = requireDB();
   async function all<T>(
     table: string,
     select: string,
     order: string,
+    tieBreaker = "id",
   ): Promise<T[]> {
     const rows: T[] = [];
     for (let offset = 0; ; offset += 500) {
-      const { data, error } = await supabase
+      let query = supabase
         .from(table)
         .select(select)
-        .order(order)
-        .order("id")
-        .range(offset, offset + 499);
+        .order(order);
+      if (tieBreaker && tieBreaker !== order) query = query.order(tieBreaker);
+      const { data, error } = await query.range(offset, offset + 499);
       if (error)
         throw new Error("Couldn’t load your appointments. Please retry.");
       rows.push(...((data || []) as T[]));
@@ -210,12 +228,13 @@ export async function adminData(): Promise<{
     }
     return rows;
   }
-  const [a, c, s] = await Promise.all([
+  const [a, c, s, v] = await Promise.all([
     all<Appointment>("appointments", "*, slots(*), clients(*)", "created_at"),
     all<Client>("clients", "*", "name"),
     all<Slot>("slots", "*", "starts_at"),
+    all<Voucher>("discount_codes", "*", "code", "code"),
   ]);
-  return { appointments: a, clients: c, slots: s };
+  return { appointments: a, clients: c, slots: s, vouchers: v };
 }
 export async function saveNotes(
   id: string,
@@ -225,7 +244,7 @@ export async function saveNotes(
   if (demo) {
     if (kind === "client")
       clients = clients.map((c) =>
-        c.id === id ? { ...c, private_notes: value, profile_revision: (c.profile_revision || 0) + 1 } : c,
+        c.id === id ? { ...c, private_notes: value } : c,
       );
     else
       appointments = appointments.map((a) =>
@@ -320,29 +339,166 @@ export async function cancelAppointment(id: string, reopen: boolean) {
   });
   if (error) throw new Error("Couldn’t cancel this appointment. Please retry.");
 }
-
-export async function quoteBooking(treatment: Treatment, code: string): Promise<Quote> {
- const normalized = code.trim().toUpperCase();
- if (demo) {
-   if (normalized && normalized !== 'FAMILY') throw new Error('Discount code not recognised.');
-   return {original_price:treatments[treatment].price,price:normalized?0:treatments[treatment].price,discount_code:normalized||null,discount_percent:normalized?100:0};
- }
- const {data,error}=await requireDB().rpc('quote_booking',{p_treatment:treatment,p_discount_code:normalized||null});
- if(error) throw new Error(error.code==='22023'?'Discount code not recognised or no longer available.':'Couldn’t check the code. Please try again.');
- return data as Quote;
+export async function deleteClient(id: string, reopen = false) {
+  if (demo) {
+    const confirmedFutureSlotIds = new Set(
+      appointments
+        .filter(
+          (a) =>
+            a.client_id === id &&
+            a.status === "confirmed" &&
+            new Date(a.slots.starts_at).getTime() > Date.now(),
+        )
+        .map((a) => a.slot_id),
+    );
+    if (!reopen) {
+      slots = slots.map((s) =>
+        confirmedFutureSlotIds.has(s.id) ? { ...s, active: false } : s,
+      );
+    }
+    appointments = appointments.filter((a) => a.client_id !== id);
+    clients = clients.filter((c) => c.id !== id);
+    return;
+  }
+  const { error } = await requireDB().rpc("delete_client", {
+    p_client_id: id,
+    p_reopen: reopen,
+  });
+  if (error) throw new Error("Couldn’t delete this client. Please retry.");
 }
 
-export async function saveRemedialHistory(appointment: Appointment, form: import('./history').HistoryForm, privateNotes: string, formRevision: number, profileRevision: number, updateProfile: boolean) {
+export async function saveVoucher(voucher: Voucher, isNew: boolean) {
+  const code = voucher.code.trim().toUpperCase();
+  if (!code || code.length > 40 || /\s/.test(code))
+    throw new Error("Enter a voucher code up to 40 characters without spaces.");
+  if (
+    !Number.isInteger(voucher.percent_off) ||
+    voucher.percent_off < 1 ||
+    voucher.percent_off > 100
+  )
+    throw new Error("Discount percentage must be between 1 and 100.");
+  if (voucher.max_uses !== null && (!Number.isInteger(voucher.max_uses) || voucher.max_uses < 1))
+    throw new Error("Total uses must be at least 1.");
+  if (
+    voucher.max_uses_per_client !== null &&
+    (!Number.isInteger(voucher.max_uses_per_client) ||
+      voucher.max_uses_per_client < 1)
+  )
+    throw new Error("Uses per person must be at least 1.");
+  const normalized: Voucher = {
+    code,
+    percent_off: voucher.percent_off,
+    active: voucher.active,
+    expires_at: voucher.expires_at,
+    max_uses: voucher.max_uses,
+    max_uses_per_client: voucher.max_uses_per_client,
+    treatment: voucher.treatment,
+    note: voucher.note.trim(),
+  };
   if (demo) {
-    const a = appointments.find(a => a.id === appointment.id)!;
-    const c = clients.find(c => c.id === appointment.client_id)!;
-    if ((a.form_revision || 0) !== formRevision || (c.profile_revision || 0) !== profileRevision) throw new Error('This record changed. Reopen the appointment before saving.');
-    const result = {form_revision: formRevision + 1, profile_revision: profileRevision + 1, form_updated_at: new Date().toISOString()};
-    appointments = appointments.map(a => a.id === appointment.id ? {...a, remedial_form: structuredClone(form), ...result} : a);
-    clients = clients.map(c => c.id === appointment.client_id ? {...c, private_notes: privateNotes, profile_revision: result.profile_revision, history_profile: updateProfile ? profileFromHistory(form) : c.history_profile} : c);
-    return result;
+    const exists = vouchers.some((v) => v.code === code);
+    if (isNew) {
+      if (exists) throw new Error("A voucher with that code already exists.");
+      vouchers = [...vouchers, { ...normalized, created_at: new Date().toISOString() }];
+    } else {
+      if (!exists) throw new Error("Voucher not found.");
+      vouchers = vouchers.map((v) => (v.code === code ? { ...v, ...normalized } : v));
+    }
+    return;
   }
-  const {data,error} = await requireDB().rpc('save_remedial_history', {p_appointment:appointment.id,p_form:form,p_private_notes:privateNotes,p_form_revision:formRevision,p_profile_revision:profileRevision,p_update_profile:updateProfile});
-  if (error) throw new Error(error.code === '40001' ? 'This record changed in another window. Keep a copy of your changes and reopen this appointment before saving.' : 'The history form was not saved. Please retry.');
-  return data as {form_revision:number;profile_revision:number;form_updated_at:string};
+  const { error } = await requireDB().rpc("save_voucher", {
+    p_code: normalized.code,
+    p_percent_off: normalized.percent_off,
+    p_active: normalized.active,
+    p_expires_at: normalized.expires_at,
+    p_max_uses: normalized.max_uses,
+    p_max_uses_per_client: normalized.max_uses_per_client,
+    p_treatment: normalized.treatment,
+    p_note: normalized.note,
+    p_is_new: isNew,
+  });
+  if (error) {
+    if (error.code === "23505")
+      throw new Error("A voucher with that code already exists.");
+    if (error.code === "22023" && error.message)
+      throw new Error(error.message);
+    throw new Error("Couldn’t save voucher. Please retry.");
+  }
+}
+
+export async function deleteVoucher(code: string) {
+  const normalized = code.trim().toUpperCase();
+  if (demo) {
+    vouchers = vouchers.filter((v) => v.code !== normalized);
+    return;
+  }
+  const { error } = await requireDB().rpc("delete_voucher", {
+    p_code: normalized,
+  });
+  if (error) throw new Error("Couldn’t delete voucher. Please retry.");
+}
+
+export async function quoteBooking(
+  treatment: Treatment,
+  code: string,
+  phone = "",
+): Promise<Quote> {
+  const normalized = code.trim().toUpperCase();
+  if (demo) {
+    const original_price = treatments[treatment].price;
+    if (!normalized)
+      return {
+        original_price,
+        price: original_price,
+        discount_code: null,
+        discount_percent: 0,
+      };
+    const v = vouchers.find((x) => x.code === normalized && x.active);
+    if (!v)
+      throw new Error("Voucher code not recognised or no longer available.");
+    if (v.expires_at && new Date(v.expires_at).getTime() <= Date.now())
+      throw new Error("This voucher has expired.");
+    if (v.treatment && v.treatment !== treatment)
+      throw new Error(`This voucher is only valid for ${v.treatment} massages.`);
+    if (v.max_uses !== null) {
+      const used = appointments.filter(
+        (a) => a.discount_code === v.code && a.status === "confirmed",
+      ).length;
+      if (used >= v.max_uses)
+        throw new Error("This voucher has reached its usage limit.");
+    }
+    if (v.max_uses_per_client !== null && phone.trim()) {
+      const p = normalizePhone(phone);
+      if (p.length >= 8 && p.length <= 15) {
+        const clientUses = appointments.filter(
+          (a) =>
+            a.discount_code === v.code &&
+            a.status === "confirmed" &&
+            normalizePhone(a.clients.phone) === p,
+        ).length;
+        if (clientUses >= v.max_uses_per_client)
+          throw new Error(
+            "You have already used this voucher the maximum number of times.",
+          );
+      }
+    }
+    return {
+      original_price,
+      price: Math.round((original_price * (100 - v.percent_off)) / 100),
+      discount_code: v.code,
+      discount_percent: v.percent_off,
+    };
+  }
+  const { data, error } = await requireDB().rpc("quote_booking", {
+    p_treatment: treatment,
+    p_discount_code: normalized || null,
+    p_phone: phone.trim() || null,
+  });
+  if (error)
+    throw new Error(
+      error.code === "22023"
+        ? error.message || "Voucher code not recognised or no longer available."
+        : "Couldn’t check the code. Please try again.",
+    );
+  return data as Quote;
 }

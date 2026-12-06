@@ -1,6 +1,14 @@
 # James Massage
 
-A mobile-friendly massage booking flow and private practice dashboard. Light blue, a single central booking card, and a small hand-drawn illustration.
+A mobile-friendly massage booking flow and private practice dashboard. Light blue with a single central booking card.
+
+## Design and copy
+
+The website should not give off an AI feel and should not include unnecessary flavour text:
+
+- Keep headings, labels, empty states, and button text plain and direct (for example, `No appointments.` rather than conversational filler).
+- Do not add decorative subtitles, motivational/spa copy, reassurance slogans, or redundant explanations on form screens or admin panels.
+- Only include helper text when it conveys a real constraint or consequence (such as a validation error or a destructive confirmation).
 
 ## Current status
 
@@ -10,10 +18,10 @@ The website is connected to a Supabase Free project in Sydney. The database migr
 
 - Relaxation: 60 minutes / A$100. Remedial: 60 minutes / A$120.
 - Available dates and times, Melbourne timezone including daylight saving.
-- Brief booking form, consent, remedial focus areas, on-screen confirmation.
-- Optional Google Calendar link and Apple/Outlook calendar download; no emails.
-- Admin password login, upcoming/past/cancelled appointments, client history.
-- Private per-client notes and separate private per-session notes.
+- Booking form, consent, remedial focus areas, voucher codes, on-screen confirmation.
+- Google Calendar link, Apple/Outlook `.ics` calendar download, optional booking emails, and optional automatic Google Calendar sync for new appointments.
+- Admin password login, upcoming/past/cancelled appointments, client history, client profile deletion, and voucher management (discount %, expiry, total/per-person use limits, massage type filter, pause/edit/delete).
+- Private per-client notes and separate private per-session notes (used for both relaxation and remedial sessions).
 - Individual slots or weekly series (up to 104 weeks per addition), individual exceptions, overlap prevention.
 - Atomic booking, idempotent retries, server-controlled prices, rate limits and database access policies.
 
@@ -38,4 +46,4 @@ Use Node.js 22.18+ or newer. Open the localhost address printed by Vite. Admin i
 
 **Hosting restriction:** GitHub Pages documents restrictions on sites primarily facilitating commercial transactions. This repository is prepared for Pages at the owner's request, but an unrestricted host should be selected before activating real business bookings. The static build can also be hosted by Cloudflare Pages. No domain DNS changes have been made.
 
-See [backend setup](docs/BACKEND.md), [data protection and verification](docs/SECURITY.md), and [artwork prompt](docs/ARTWORK.md).
+See [backend setup](docs/BACKEND.md) and [data protection and verification](docs/SECURITY.md).

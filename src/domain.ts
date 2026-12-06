@@ -1,4 +1,3 @@
-import type { HistoryForm } from "./history";
 export const ZONE = "Australia/Melbourne";
 export type Treatment = "relaxation" | "remedial";
 export const treatments = {
@@ -24,8 +23,6 @@ export type Client = {
   email: string;
   phone: string;
   private_notes: string;
-  history_profile?: Record<string, string>;
-  profile_revision?: number;
   created_at: string;
 };
 export type Appointment = {
@@ -40,13 +37,21 @@ export type Appointment = {
   intake_notes: string;
   body_parts: string;
   session_notes: string;
-  remedial_form?: HistoryForm | null;
-  form_revision?: number;
-  form_updated_at?: string | null;
   status: "confirmed" | "cancelled";
   created_at: string;
   slots: Slot;
   clients: Client;
+};
+export type Voucher = {
+  code: string;
+  percent_off: number;
+  active: boolean;
+  expires_at: string | null;
+  max_uses: number | null;
+  max_uses_per_client: number | null;
+  treatment: Treatment | null;
+  note: string;
+  created_at?: string;
 };
 export type Details = {
   name: string;
@@ -57,7 +62,12 @@ export type Details = {
   consent: boolean;
   website: string;
 };
-export type Quote = { original_price: number; price: number; discount_code: string | null; discount_percent: number };
+export type Quote = {
+  original_price: number;
+  price: number;
+  discount_code: string | null;
+  discount_percent: number;
+};
 export type Receipt = {
   discount_code?: string | null;
   discount_percent?: number;
@@ -130,6 +140,13 @@ export function melbourneInstant(date: string, time: string): string {
     "That local time does not exist because of daylight saving. Choose another time.",
   );
 }
+export function melbourneEndOfDay(date: string): string {
+  return melbourneInstant(addDays(date, 1), "00:00");
+}
+export function expiryDateKey(expiresAt: string | null): string {
+  if (!expiresAt) return "";
+  return dayKey(new Date(new Date(expiresAt).getTime() - 1000));
+}
 export function addDays(key: string, count: number) {
   const date = new Date(`${key}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() + count);
@@ -173,8 +190,44 @@ function calendarStamp(s: string) {
     .replace(/[-:]/g, "")
     .replace(/\.\d{3}Z/, "Z");
 }
-export function googleCalendar(r: Receipt) {
-  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: "TEMPLATE", text: `James Massage · ${treatments[r.treatment].name}`, dates: `${calendarStamp(r.starts_at)}/${calendarStamp(r.ends_at)}`, ctz: ZONE, location: "To be provided", details: `60-minute appointment. Pay $${r.price} AUD in person. Booking reference: ${r.reference}.` })}`;
+function melbourneCalendarStamp(s: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(s));
+  const p = Object.fromEntries(parts.map((v) => [v.type, v.value]));
+  return `${p.year}${p.month}${p.day}T${p.hour}${p.minute}${p.second}`;
+}
+export function googleCalendar(
+  r: Receipt,
+  options?: { clientName?: string },
+) {
+  const treatmentName = treatments[r.treatment].name;
+  const text = options?.clientName
+    ? `${options.clientName.trim()} - ${treatmentName} massage`
+    : `James Massage - ${treatmentName}`;
+  const priceLine =
+    r.price === 0 ? "Nothing to pay." : `Pay $${r.price} AUD in person.`;
+  const details = options?.clientName
+    ? `Client: ${options.clientName.trim()}. 60-minute ${treatmentName} massage. ${priceLine} Reference: ${r.reference}.`
+    : `60-minute appointment. ${priceLine} Booking reference: ${r.reference}.`;
+  // Local Melbourne wall-clock times paired with ctz (no trailing Z) and literal '/'
+  // work reliably across desktop browsers and mobile Google Calendar handlers.
+  const dates = `${melbourneCalendarStamp(r.starts_at)}/${melbourneCalendarStamp(r.ends_at)}`;
+  return (
+    `https://calendar.google.com/calendar/render?action=TEMPLATE` +
+    `&text=${encodeURIComponent(text)}` +
+    `&dates=${dates}` +
+    `&ctz=${ZONE}` +
+    `&location=${encodeURIComponent("To be provided")}` +
+    `&details=${encodeURIComponent(details)}`
+  );
 }
 export function calendarFile(r: Receipt) {
   return [
@@ -197,6 +250,6 @@ export function calendarFile(r: Receipt) {
 }
 
 export function normalizePhone(phone: string) {
- const digits=phone.replace(/[^0-9]/g, '');
- return /^61[23478][0-9]{8}$/.test(digits) ? '0'+digits.slice(2) : digits;
+  const digits = phone.replace(/[^0-9]/g, "");
+  return /^61[23478][0-9]{8}$/.test(digits) ? "0" + digits.slice(2) : digits;
 }

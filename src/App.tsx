@@ -50,6 +50,7 @@ const stepNames = ["Massage", "Duration", "When", "Your details"];
 export default function App() {
   useDialogFocus();
   const [page, setPage] = useState(location.hash);
+  const [homeKey, setHomeKey] = useState(0);
   const admin = page === "#admin";
   const [privacy, setPrivacy] = useState(false);
   useEffect(() => {
@@ -57,6 +58,14 @@ export default function App() {
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
+  function goHome(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (!admin) {
+      e.preventDefault();
+      if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    }
+    setHomeKey((k) => k + 1);
+    window.scrollTo({ top: 0 });
+  }
   return (
     <div className={`site ${admin ? "admin-site" : ""}`}>
       {demo && (
@@ -66,7 +75,12 @@ export default function App() {
         </div>
       )}
       <header className="site-header">
-        <a className="brand" href="#" aria-label="James Massage home">
+        <a
+          className="brand"
+          href="#"
+          aria-label="James Massage home"
+          onClick={goHome}
+        >
           <Flower2 size={25} strokeWidth={1.5} />
           <span>
             james massage<span className="brand-dot">.</span>
@@ -78,16 +92,11 @@ export default function App() {
       ) : (
         <main className="booking-main">
           <div className="intro">
-            <img
-              className="intro-art"
-              src="./massage-illustration.png"
-              alt=""
-            />
             <div>
               <h1>Book a massage</h1>
             </div>
           </div>
-          <Booking />
+          <Booking key={homeKey} />
         </main>
       )}
       <footer className="site-footer">
@@ -176,7 +185,7 @@ function Booking() {
     if (!treatment) return;
     const version = ++codeVersion.current;
     setCheckingCode(true); setCodeError(""); setQuote(null);
-    try { const result = await quoteBooking(treatment, discountCode); if (version === codeVersion.current) setQuote(result); }
+    try { const result = await quoteBooking(treatment, discountCode, details.phone); if (version === codeVersion.current) setQuote(result); }
     catch(e) { if(version === codeVersion.current) setCodeError((e as Error).message); }
     finally { if(version === codeVersion.current) setCheckingCode(false); }
   }
@@ -226,7 +235,7 @@ function Booking() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy || !slot || !treatment) return;
-    if (discountCode.trim() && !quote) { setCodeError("Please apply or remove your discount code first."); return; }
+    if (discountCode.trim() && !quote) { setCodeError("Please apply or remove your voucher code first."); return; }
     const validation = validateDetails(details, treatment);
     setErrors(validation);
     if (Object.keys(validation).length) {
@@ -319,7 +328,7 @@ function Booking() {
             className="primary"
             href={googleCalendar(receipt)}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener"
           >
             Add to Google Calendar <MoveUpRight size={17} />
           </a>
@@ -418,26 +427,6 @@ function Booking() {
                       </span>
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={false}
-                    disabled
-                    className="treatment-option coming-soon"
-                  >
-                    <span className="treatment-icon scratch">
-                      <svg width="34" height="34" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M5 32V18a4 4 0 0 1 8 0v14M16 32V11a4 4 0 0 1 8 0v21M27 32V16a4 4 0 0 1 8 0v16" />
-                        <path d="M7 18v5h4v-5a2 2 0 0 0-4 0ZM18 11v6h4v-6a2 2 0 0 0-4 0ZM29 16v5h4v-5a2 2 0 0 0-4 0Z" fill="currentColor" fillOpacity=".12" />
-                        <path d="m30 4 1 2m5 1-2 1M4 8l2 1" />
-                      </svg>
-                    </span>
-                    <span className="treatment-copy">
-                      <strong>Scratch Therapy</strong>
-                      <small>60 minutes <span>·</span> {money(300)}</small>
-                      <span className="coming-soon-label">Coming soon</span>
-                    </span>
-                  </button>
                 </div>
               </>
             )}
@@ -613,7 +602,7 @@ function Booking() {
                   </button>
                 </div>
                 <div className="discount-box">
-                  <label htmlFor="discount-code">Discount code <span className="muted">(optional)</span></label>
+                  <label htmlFor="discount-code">Voucher code <span className="muted">(optional)</span></label>
                   <div className="discount-controls">
                     <input id="discount-code" value={discountCode} maxLength={40} autoComplete="off" disabled={busy}
                       onChange={(e) => { setDiscountCode(e.target.value); clearQuote(); requestId.current = crypto.randomUUID(); }} />
@@ -625,7 +614,7 @@ function Booking() {
                 <div className="form-fields">
                   <Field
                     name="name"
-                    label="Your name"
+                    label="Name"
                     value={details.name}
                     error={errors.name}
                     onChange={(v) => changeDetails("name", v)}
@@ -645,7 +634,7 @@ function Booking() {
                     />
                     <Field
                       name="phone"
-                      label="Phone number"
+                      label="Phone"
                       type="tel"
                       value={details.phone}
                       error={errors.phone}
@@ -657,22 +646,22 @@ function Booking() {
                   {treatment === "remedial" && (
                     <Field
                       name="body_parts"
-                      label="Which areas would you like James to focus on?"
+                      label="Focus areas"
                       value={details.body_parts}
                       error={errors.body_parts}
                       onChange={(v) => changeDetails("body_parts", v)}
-                      placeholder="e.g. shoulders, lower back, legs"
+                      placeholder="Shoulders, lower back, legs"
                       multiline
                       maxLength={1000}
                     />
                   )}
                   <Field
                     name="intake_notes"
-                    label="Anything James should know?"
+                    label="Notes"
                     optional
                     value={details.intake_notes}
                     onChange={(v) => changeDetails("intake_notes", v)}
-                    placeholder="Allergies, injuries, preferences…"
+                    placeholder="Allergies, injuries, preferences"
                     multiline
                     maxLength={2000}
                   />
@@ -746,7 +735,7 @@ function Booking() {
                     ? "Confirming…"
                     : demo
                       ? "Try sample booking"
-                      : "Confirm my booking"}
+                      : "Confirm booking"}
                   {busy ? (
                     <span className="spinner" />
                   ) : (

@@ -59,11 +59,20 @@ test("calendar exports contain the correct instant and no client or health detai
   assert.match(ics, /DTEND:20301209T230000Z/);
   assert.ok(ics.endsWith("\r\n"));
   assert.match(ics, /LOCATION:To be provided/);
-  const url = new URL(googleCalendar(receipt));
+  const href = googleCalendar(receipt);
+  assert.ok(href.includes("dates=20301210T090000/20301210T100000"));
+  assert.ok(!href.includes("%2F"));
+  assert.ok(!href.includes("+"));
+  const url = new URL(href);
+  assert.equal(url.origin + url.pathname, "https://calendar.google.com/calendar/render");
+  assert.equal(url.searchParams.get("action"), "TEMPLATE");
   assert.equal(url.searchParams.get("ctz"), "Australia/Melbourne");
   assert.equal(
     url.searchParams.get("dates"),
-    "20301209T220000Z/20301209T230000Z",
+    "20301210T090000/20301210T100000",
   );
+  assert.equal(url.searchParams.get("text"), "James Massage - Remedial");
+  const adminUrl = new URL(googleCalendar(receipt, { clientName: "Alex Chen" }));
+  assert.equal(adminUrl.searchParams.get("text"), "Alex Chen - Remedial massage");
   assert.ok(!ics.includes("intake_notes") && !ics.includes("email"));
 });
