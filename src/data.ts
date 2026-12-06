@@ -79,19 +79,7 @@ let appointments: Appointment[] = [sampleSlots[0], pastSlot].map((slot, i) => ({
   slots: slot,
   clients: sampleClient,
 }));
-let vouchers: Voucher[] = [
-  {
-    code: "FAMILY",
-    percent_off: 100,
-    active: true,
-    expires_at: null,
-    max_uses: null,
-    max_uses_per_client: null,
-    treatment: null,
-    note: "",
-    created_at: new Date().toISOString(),
-  },
-];
+let vouchers: Voucher[] = [];
 function requireDB() {
   if (!db)
     throw new Error(

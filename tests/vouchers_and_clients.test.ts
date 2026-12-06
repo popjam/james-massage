@@ -11,6 +11,7 @@ const MIGRATIONS = [
   "202609210002_all_essentials.sql",
   "202612050001_confirmation_email.sql",
   "202612060001_vouchers_delete_client_gcal.sql",
+  "202612060002_remove_family_voucher.sql",
 ];
 
 async function setupDb() {
@@ -56,15 +57,15 @@ test("vouchers enforce RLS, expiry, treatment filter, total uses, and per-person
     const nonAdminRead = await db.query("select * from public.discount_codes");
     assert.equal(nonAdminRead.rows.length, 0);
     await assert.rejects(
-      db.query("select public.save_voucher('HACK', 50, true, null, null, null, null, '')"),
+      db.query("select public.save_voucher('HACK', 50, true, null, null, null, null, '', true)"),
       /Not authorised/,
     );
-    await assert.rejects(db.query("select public.delete_voucher('FAMILY')"), /Not authorised/);
+    await assert.rejects(db.query("select public.delete_voucher('REM25')"), /Not authorised/);
 
-    // Admin can read and create vouchers
+    // Admin can read vouchers and default FAMILY code is removed
     await asUser(db, adminId);
     const adminRead = await db.query<{ code: string }>("select code from public.discount_codes");
-    assert.ok(adminRead.rows.some((r) => r.code === "FAMILY"));
+    assert.equal(adminRead.rows.length, 0);
 
     // Create an expired voucher
     await db.query(
