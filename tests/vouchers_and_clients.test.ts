@@ -12,6 +12,7 @@ const MIGRATIONS = [
   "202612050001_confirmation_email.sql",
   "202612060001_vouchers_delete_client_gcal.sql",
   "202612060002_remove_family_voucher.sql",
+  "202612080001_remove_history_form.sql",
 ];
 
 async function setupDb() {
@@ -291,6 +292,39 @@ test("delete_client is admin-only, removes client and appointments, and optional
     );
     assert.equal(slotStates.rows[0].active, true);
     assert.equal(slotStates.rows[1].active, false);
+  } finally {
+    await db.close();
+  }
+});
+
+test("history form columns and functions are gone", async () => {
+  const { db } = await setupDb();
+  try {
+    const cols = await db.query<{ column_name: string }>(
+      "select column_name from information_schema.columns where table_schema = 'public' and column_name in ('history_profile', 'profile_revision', 'remedial_form', 'form_revision', 'form_updated_at')",
+    );
+    assert.equal(cols.rows.length, 0);
+    const fns = await db.query<{ proname: string }>(
+      "select proname from pg_proc where proname in ('save_remedial_history', 'bump_client_profile_revision')",
+    );
+    assert.equal(fns.rows.length, 0);
+  } finally {
+    await db.close();
+  }
+});
+
+test("history form clean-up stops when a saved form holds data", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec("create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema public,auth to anon,authenticated,service_role;");
+    for (const file of MIGRATIONS.slice(0, -1)) {
+      await db.exec(await readFile(new URL("../supabase/migrations/" + file, import.meta.url), "utf8"));
+    }
+    await db.query("insert into public.clients(name, email, phone, history_profile) values ('Test', 't@example.com', '0400000000', '{\"dob\":\"x\"}')");
+    const last = await readFile(new URL("../supabase/migrations/" + MIGRATIONS.at(-1), import.meta.url), "utf8");
+    await assert.rejects(db.exec(last), /Saved history forms exist/);
+    const cols = await db.query("select 1 from information_schema.columns where table_name = 'clients' and column_name = 'history_profile'");
+    assert.equal(cols.rows.length, 1);
   } finally {
     await db.close();
   }
