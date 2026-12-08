@@ -490,3 +490,23 @@ export async function quoteBooking(
     );
   return data as Quote;
 }
+
+/**
+ * Removes the Google Calendar event(s) of an appointment or of all a client's
+ * appointments. Call it after cancelling, and before deleting a client while the
+ * appointments still exist. Never throws: false means an event may remain.
+ */
+export async function cleanupCalendar(
+  target: { appointmentId: string } | { clientId: string },
+): Promise<boolean> {
+  if (demo) return true;
+  if (!db) return false;
+  try {
+    const { error } = await db.functions.invoke("calendar-cleanup", {
+      body: target,
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}

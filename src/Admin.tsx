@@ -25,6 +25,7 @@ import {
   addSlots,
   adminData,
   cancelAppointment,
+  cleanupCalendar,
   configured,
   db,
   deleteClient,
@@ -56,6 +57,8 @@ type Data = {
   slots: Slot[];
   vouchers: Voucher[];
 };
+
+const CALENDAR_WARNING = "Couldn’t remove the Google Calendar event.";
 
 function randomVoucherCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -970,6 +973,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             setSelectedClient(null);
           }}
           onSaved={refresh}
+          onWarning={setError}
           onSelect={(a) => {
             setSelectedClient(null);
             setSelected(a);
@@ -1099,6 +1103,7 @@ function ClientPanel({
   history,
   onClose,
   onSaved,
+  onWarning,
   onSelect,
 }: {
   appointment: Appointment | null;
@@ -1106,6 +1111,7 @@ function ClientPanel({
   history: Appointment[];
   onClose: () => void;
   onSaved: () => Promise<void>;
+  onWarning: (message: string) => void;
   onSelect: (a: Appointment) => void;
 }) {
   const [session, setSession] = useState(appointment?.session_notes || "");
@@ -1160,7 +1166,9 @@ function ClientPanel({
     setError("");
     try {
       await cancelAppointment(appointment.id, reopen);
+      const cleaned = await cleanupCalendar({ appointmentId: appointment.id });
       await onSaved();
+      if (!cleaned) onWarning(CALENDAR_WARNING);
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -1172,8 +1180,11 @@ function ClientPanel({
     setBusy(true);
     setError("");
     try {
+      // Before deleting: the clean-up finds the events through the appointments.
+      const cleaned = await cleanupCalendar({ clientId: client.id });
       await deleteClient(client.id, reopenDeletedSlots);
       await onSaved();
+      if (!cleaned) onWarning(CALENDAR_WARNING);
       onClose();
     } catch (e) {
       setError((e as Error).message);
