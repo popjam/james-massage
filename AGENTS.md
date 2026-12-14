@@ -20,4 +20,4 @@
 
 - Production has no Supabase migration history, so `supabase db push` would re-run every migration. Apply only the new file, in a transaction: `supabase db query --remote --yes -f <file wrapped in begin/commit>` (CLI 3.x; `supabase link --project-ref <ref>` first).
 - Apply migrations before pushing the frontend. New RPC parameters go last with defaults, so the old frontend keeps working.
-- `202612080001_remove_history_form.sql` has not been applied to production yet (as of 2026-12-14).
+- All migrations up to 202612140001 are applied to production (2026-12-14).
