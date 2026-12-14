@@ -311,7 +311,7 @@ export async function setSlotNotice(id: string, days: number, series = false) {
   checkNoticeDays(days);
   if (demo) {
     const slot = slots.find((s) => s.id === id);
-    if (!slot || !slot.active) throw new Error("Couldn’t change the notice. Please retry.");
+    if (!slot || !slot.active) throw new Error("Couldn’t update minimum notice. Please retry.");
     slots = slots.map((s) =>
       s.id === id ||
       (series &&
@@ -329,7 +329,7 @@ export async function setSlotNotice(id: string, days: number, series = false) {
     p_notice_days: days,
     p_series: series,
   });
-  if (error) throw new Error("Couldn’t change the notice. Please retry.");
+  if (error) throw new Error("Couldn’t update minimum notice. Please retry.");
 }
 export async function removeSlot(id: string, series = false) {
   if (demo) {

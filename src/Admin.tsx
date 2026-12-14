@@ -56,7 +56,7 @@ import {
 } from "./domain";
 
 function noticeLabel(days: number) {
-  return days === 1 ? "1 day's notice" : `${days} days' notice`;
+  return days === 1 ? "1 day’s notice" : `${days} days’ notice`;
 }
 
 type Data = {
