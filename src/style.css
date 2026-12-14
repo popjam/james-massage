@@ -1242,8 +1242,23 @@ button:active:not(:disabled) {
   flex-direction: column;
   gap: 5px;
 }
+.slot-row > span {
+  min-width: 0;
+}
+.slot-row strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.slot-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
 .slot-row small {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
   color: var(--muted);
@@ -1920,6 +1935,16 @@ button:active:not(:disabled) {
     font-size: 10px;
   }
   .admin-tabs > button svg {
+    display: none;
+  }
+  .available-list {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .slot-row {
+    gap: 8px;
+  }
+  .slot-row > svg {
     display: none;
   }
 }

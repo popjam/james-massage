@@ -3,7 +3,9 @@ import {
   addDays,
   normalizePhone,
   dayKey,
+  isPastNotice,
   melbourneInstant,
+  MAX_NOTICE_DAYS,
   treatments,
   type Appointment,
   type Client,
@@ -42,6 +44,7 @@ const sampleSlots: Slot[] = [
         starts_at: start,
         ends_at: new Date(new Date(start).getTime() + 3600000).toISOString(),
         active: true,
+        notice_days: n === 1 || n === 4 || n === 22 ? 7 : 0,
       };
     },
   ),
@@ -94,6 +97,7 @@ export async function availableSlots(): Promise<Slot[]> {
         (s) =>
           s.active &&
           new Date(s.starts_at).getTime() > Date.now() &&
+          !isPastNotice(s) &&
           !appointments.some(
             (a) => a.slot_id === s.id && a.status === "confirmed",
           ),
@@ -121,7 +125,7 @@ export async function book(
 ): Promise<Receipt> {
   if (demo) {
     if (!(await availableSlots()).some((s) => s.id === slot.id))
-      throw new Error("That time has just been booked. Please choose another.");
+      throw new Error("That time is no longer available. Please go back and choose another time.");
     const quote = await quoteBooking(treatment, discountCode, details.phone);
     const existing = clients.find(
       (c) => normalizePhone(c.phone) === normalizePhone(details.phone),
@@ -189,6 +193,7 @@ export async function adminData(): Promise<{
       appointments: appointments.map((a) => ({
         ...a,
         clients: clients.find((c) => c.id === a.client_id)!,
+        slots: slots.find((s) => s.id === a.slot_id) || a.slots,
       })),
       clients: [...clients],
       slots: [...slots],
@@ -248,7 +253,17 @@ export async function saveNotes(
     .eq("id", id);
   if (error) throw new Error("Your notes weren’t saved. Please retry.");
 }
-export async function addSlots(date: string, time: string, weeks: number) {
+function checkNoticeDays(days: number) {
+  if (!Number.isInteger(days) || days < 0 || days > MAX_NOTICE_DAYS)
+    throw new Error(`Minimum notice must be 0 to ${MAX_NOTICE_DAYS} days.`);
+}
+export async function addSlots(
+  date: string,
+  time: string,
+  weeks: number,
+  noticeDays = 0,
+) {
+  checkNoticeDays(noticeDays);
   const series = weeks > 1 ? crypto.randomUUID() : null;
   const proposed = Array.from({ length: weeks }, (_, i) => {
     const starts_at = melbourneInstant(addDays(date, i * 7), time);
@@ -258,6 +273,7 @@ export async function addSlots(date: string, time: string, weeks: number) {
       ends_at: new Date(new Date(starts_at).getTime() + 3600000).toISOString(),
       active: true,
       series_id: series,
+      notice_days: noticeDays,
     };
   });
   if (proposed.some((s) => new Date(s.starts_at).getTime() <= Date.now()))
@@ -280,13 +296,40 @@ export async function addSlots(date: string, time: string, weeks: number) {
     p_date: date,
     p_time: time,
     p_weeks: weeks,
+    p_notice_days: noticeDays,
   });
   if (error)
     throw new Error(
       error.code === "23P01"
         ? "A slot overlaps an existing time. Nothing was added."
-        : "Couldn’t add these slots. Check the times and try again.",
+        : error.code === "22023" && error.message.startsWith("Minimum notice")
+          ? error.message
+          : "Couldn’t add these slots. Check the times and try again.",
     );
+}
+export async function setSlotNotice(id: string, days: number, series = false) {
+  checkNoticeDays(days);
+  if (demo) {
+    const slot = slots.find((s) => s.id === id);
+    if (!slot || !slot.active) throw new Error("Couldn’t change the notice. Please retry.");
+    slots = slots.map((s) =>
+      s.id === id ||
+      (series &&
+        slot.series_id &&
+        s.active &&
+        s.series_id === slot.series_id &&
+        s.starts_at >= slot.starts_at)
+        ? { ...s, notice_days: days }
+        : s,
+    );
+    return;
+  }
+  const { error } = await requireDB().rpc("set_slot_notice", {
+    p_slot_id: id,
+    p_notice_days: days,
+    p_series: series,
+  });
+  if (error) throw new Error("Couldn’t change the notice. Please retry.");
 }
 export async function removeSlot(id: string, series = false) {
   if (demo) {
@@ -310,20 +353,31 @@ export async function removeSlot(id: string, series = false) {
   if (error)
     throw new Error("Couldn’t remove that slot. It may now have a booking.");
 }
-export async function cancelAppointment(id: string, reopen: boolean) {
+export async function cancelAppointment(
+  id: string,
+  reopen: boolean,
+  ignoreNotice = false,
+) {
   if (demo) {
     const a = appointments.find((a) => a.id === id)!;
     appointments = appointments.map((a) =>
       a.id === id ? { ...a, status: "cancelled" } : a,
     );
     slots = slots.map((s) =>
-      s.id === a.slot_id ? { ...s, active: reopen } : s,
+      s.id === a.slot_id
+        ? {
+            ...s,
+            active: reopen,
+            notice_days: reopen && ignoreNotice ? 0 : s.notice_days,
+          }
+        : s,
     );
     return;
   }
   const { error } = await requireDB().rpc("cancel_appointment", {
     p_id: id,
     p_reopen: reopen,
+    p_ignore_notice: reopen && ignoreNotice,
   });
   if (error) throw new Error("Couldn’t cancel this appointment. Please retry.");
 }

@@ -16,7 +16,26 @@ export type Slot = {
   ends_at: string;
   active?: boolean;
   series_id?: string | null;
+  notice_days?: number;
 };
+export const MAX_NOTICE_DAYS = 14;
+/** Booking closes notice_days × 24 hours before the slot starts. */
+export function bookingCutoff(slot: Slot): number {
+  return new Date(slot.starts_at).getTime() - (slot.notice_days || 0) * 86400000;
+}
+/** True when a slot with a notice period can no longer be booked because of it. */
+export function isPastNotice(slot: Slot, now = Date.now()): boolean {
+  return Boolean(slot.notice_days) && now >= bookingCutoff(slot);
+}
+/** Parses the notice field: blank means 0. Throws on anything outside 0–14 whole days. */
+export function parseNoticeDays(value: string): number {
+  const trimmed = value.trim();
+  if (!trimmed) return 0;
+  const n = Number(trimmed);
+  if (!Number.isInteger(n) || n < 0 || n > MAX_NOTICE_DAYS)
+    throw new Error(`Minimum notice must be 0 to ${MAX_NOTICE_DAYS} days.`);
+  return n;
+}
 export type Client = {
   id: string;
   name: string;

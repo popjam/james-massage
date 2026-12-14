@@ -34,13 +34,17 @@ import {
   removeSlot,
   saveNotes,
   saveVoucher,
+  setSlotNotice,
 } from "./data";
 import {
   dateLabel,
   dayKey,
   expiryDateKey,
   googleCalendar,
+  isPastNotice,
+  MAX_NOTICE_DAYS,
   melbourneEndOfDay,
+  parseNoticeDays,
   shortDate,
   timeLabel,
   treatments,
@@ -50,6 +54,10 @@ import {
   type Treatment,
   type Voucher,
 } from "./domain";
+
+function noticeLabel(days: number) {
+  return days === 1 ? "1 day's notice" : `${days} days' notice`;
+}
 
 type Data = {
   appointments: Appointment[];
@@ -217,10 +225,14 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [time, setTime] = useState("09:00");
   const [recurring, setRecurring] = useState(false);
   const [weeks, setWeeks] = useState(8);
+  const [noticeDays, setNoticeDays] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [remove, setRemove] = useState<Slot | null>(null);
   const [removeSeries, setRemoveSeries] = useState(false);
+  const [editNotice, setEditNotice] = useState<Slot | null>(null);
+  const [editNoticeDays, setEditNoticeDays] = useState("");
+  const [editNoticeSeries, setEditNoticeSeries] = useState(false);
 
   // Voucher form state
   const [editingCode, setEditingCode] = useState<string | null>(null);
@@ -235,6 +247,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [removingVoucher, setRemovingVoucher] = useState<Voucher | null>(null);
 
   const removeBackdropDown = useRef(false);
+  const noticeBackdropDown = useRef(false);
   const voucherBackdropDown = useRef(false);
 
   async function refresh() {
@@ -293,6 +306,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         ),
     )
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const bookable = open.filter((s) => !isPastNotice(s));
 
   const voucherUses = new Map<string, number>();
   for (const a of data.appointments) {
@@ -408,10 +422,35 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     setError("");
     setNotice("");
     try {
-      await addSlots(date, time, recurring ? weeks : 1);
+      await addSlots(
+        date,
+        time,
+        recurring ? weeks : 1,
+        parseNoticeDays(noticeDays),
+      );
       setNotice(
         recurring ? `${weeks} weekly slots added.` : "Available slot added.",
       );
+      await refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function confirmNotice() {
+    if (!editNotice || busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await setSlotNotice(
+        editNotice.id,
+        parseNoticeDays(editNoticeDays),
+        editNoticeSeries,
+      );
+      setEditNotice(null);
+      setNotice("Minimum notice updated.");
       await refresh();
     } catch (e) {
       setError((e as Error).message);
@@ -461,7 +500,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         <div>
           <Clock3 size={23} />
           <span>
-            <strong>{open.length}</strong>Available slots
+            <strong>{bookable.length}</strong>Available slots
           </span>
         </div>
         <div>
@@ -669,6 +708,19 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                   />
                 </label>
               )}
+              <label className="field">
+                Minimum notice (days)
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={MAX_NOTICE_DAYS}
+                  step={1}
+                  placeholder="None"
+                  value={noticeDays}
+                  onChange={(e) => setNoticeDays(e.target.value)}
+                />
+              </label>
               <button className="primary" disabled={busy}>
                 {busy ? "Adding…" : "Add availability"}
                 <Plus size={18} />
@@ -676,29 +728,54 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             </form>
             <div className="available-list">
               <h3>
-                Available to book <span>{open.length}</span>
+                Available to book <span>{bookable.length}</span>
               </h3>
               {open.length ? (
                 open.map((s) => (
                   <div className="slot-row" key={s.id}>
                     <CalendarDays size={19} />
                     <span>
-                      <strong>{shortDate(s.starts_at)}</strong>
+                      <strong>
+                        {shortDate(s.starts_at)}
+                        {isPastNotice(s) && (
+                          <span className="voucher-status status-inactive">
+                            Closed
+                          </span>
+                        )}
+                      </strong>
                       <small>
                         {timeLabel(s.starts_at)} – {timeLabel(s.ends_at)}
                         {s.series_id && <Repeat2 size={13} />}
+                        {Boolean(s.notice_days) && (
+                          <span>· {noticeLabel(s.notice_days!)}</span>
+                        )}
                       </small>
                     </span>
-                    <button
-                      className="icon-button"
-                      aria-label={`Remove ${shortDate(s.starts_at)} ${timeLabel(s.starts_at)}`}
-                      onClick={() => {
-                        setRemove(s);
-                        setRemoveSeries(false);
-                      }}
-                    >
-                      <Trash2 size={17} />
-                    </button>
+                    <div className="slot-actions">
+                      <button
+                        className="icon-button"
+                        aria-label={`Edit minimum notice for ${shortDate(s.starts_at)} ${timeLabel(s.starts_at)}`}
+                        onClick={() => {
+                          setEditNotice(s);
+                          setEditNoticeDays(
+                            s.notice_days ? String(s.notice_days) : "",
+                          );
+                          setEditNoticeSeries(false);
+                        }}
+                      >
+                        <Pencil size={16} />
+                      </button>
+                      <button
+                        className="icon-button"
+                        aria-label={`Remove ${shortDate(s.starts_at)} ${timeLabel(s.starts_at)}`}
+                        onClick={() => {
+                          setRemove(s);
+                          setRemoveSeries(false);
+                        }}
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    </div>
                   </div>
                 ))
               ) : (
@@ -980,6 +1057,81 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           }}
         />
       )}
+      {editNotice && (
+        <div
+          className="modal-backdrop"
+          onPointerDown={(e) => {
+            noticeBackdropDown.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            if (
+              noticeBackdropDown.current &&
+              e.target === e.currentTarget &&
+              !busy
+            ) {
+              setEditNotice(null);
+            }
+            noticeBackdropDown.current = false;
+          }}
+        >
+          <section
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="notice-title"
+          >
+            <h2 id="notice-title">Edit minimum notice</h2>
+            <p>
+              {dateLabel(editNotice.starts_at)} at{" "}
+              {timeLabel(editNotice.starts_at)}
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void confirmNotice();
+              }}
+            >
+              <label className="field">
+                Minimum notice (days)
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={MAX_NOTICE_DAYS}
+                  step={1}
+                  placeholder="None"
+                  value={editNoticeDays}
+                  onChange={(e) => setEditNoticeDays(e.target.value)}
+                />
+              </label>
+              {editNotice.series_id && (
+                <label className="consent">
+                  <input
+                    type="checkbox"
+                    checked={editNoticeSeries}
+                    onChange={(e) => setEditNoticeSeries(e.target.checked)}
+                  />
+                  <span>Also change later slots in this series.</span>
+                </label>
+              )}
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  data-dialog-close
+                  className="secondary"
+                  onClick={() => setEditNotice(null)}
+                  disabled={busy}
+                >
+                  Cancel
+                </button>
+                <button className="primary" disabled={busy}>
+                  {busy ? "Saving…" : "Save"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
       {remove && (
         <div
           className="modal-backdrop"
@@ -1123,6 +1275,7 @@ function ClientPanel({
   const [error, setError] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [reopen, setReopen] = useState(false);
+  const [ignoreNotice, setIgnoreNotice] = useState(false);
   const [deletingClient, setDeletingClient] = useState(false);
   const [reopenDeletedSlots, setReopenDeletedSlots] = useState(false);
   const [discard, setDiscard] = useState(false);
@@ -1165,7 +1318,11 @@ function ClientPanel({
     setBusy(true);
     setError("");
     try {
-      await cancelAppointment(appointment.id, reopen);
+      await cancelAppointment(
+        appointment.id,
+        reopen,
+        reopen && noticeBlocksReopen && ignoreNotice,
+      );
       const cleaned = await cleanupCalendar({ appointmentId: appointment.id });
       await onSaved();
       if (!cleaned) onWarning(CALENDAR_WARNING);
@@ -1201,6 +1358,13 @@ function ClientPanel({
     window.addEventListener("beforeunload", fn);
     return () => window.removeEventListener("beforeunload", fn);
   }, [dirty]);
+
+  // A reopened slot would stay hidden from clients because of its notice period.
+  const noticeBlocksReopen = Boolean(
+    appointment &&
+      new Date(appointment.slots.starts_at).getTime() > Date.now() &&
+      isPastNotice(appointment.slots),
+  );
 
   const calendarUrl = appointment
     ? googleCalendar(
@@ -1389,6 +1553,8 @@ function ClientPanel({
                   onClick={() => {
                     setCancelling(true);
                     setDeletingClient(false);
+                    setReopen(false);
+                    setIgnoreNotice(false);
                   }}
                 >
                   Cancel appointment
@@ -1401,10 +1567,25 @@ function ClientPanel({
                     <input
                       type="checkbox"
                       checked={reopen}
-                      onChange={(e) => setReopen(e.target.checked)}
+                      onChange={(e) => {
+                        setReopen(e.target.checked);
+                        setIgnoreNotice(false);
+                      }}
                     />
                     <span>Reopen this time slot</span>
                   </label>
+                  {reopen && noticeBlocksReopen && (
+                    <label className="consent">
+                      <input
+                        type="checkbox"
+                        checked={ignoreNotice}
+                        onChange={(e) => setIgnoreNotice(e.target.checked)}
+                      />
+                      <span>
+                        Ignore {appointment.slots.notice_days}-day notice
+                      </span>
+                    </label>
+                  )}
                   <div className="modal-actions">
                     <button
                       className="secondary"
