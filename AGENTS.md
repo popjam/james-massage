@@ -14,10 +14,11 @@
 
 ## Verification
 
-- Run `npm test` and `npm run build` before finishing changes.
+- Run `npm ci`, `npm test` and `npm run build` before finishing changes, on the heavy work machine (the T3 `machines` tool says which; the Mac now).
 
 ## Deploying database changes
 
+- Supabase deploys (migrations and Edge Functions) run on the PC in WSL, which holds the access token; from the Mac, delegate them there.
 - Production has no Supabase migration history, so `supabase db push` would re-run every migration. Apply only the new file, in a transaction: `supabase db query --remote --yes -f <file wrapped in begin/commit>` (CLI 3.x; `supabase link --project-ref <ref>` first).
 - Apply migrations before pushing the frontend. New RPC parameters go last with defaults, so the old frontend keeps working.
 - All migrations up to 202612140001 are applied to production (2026-12-14).
