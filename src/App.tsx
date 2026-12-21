@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -193,6 +193,7 @@ function Booking() {
   const requestId = useRef(crypto.randomUUID());
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
+  const card = useRef<HTMLElement>(null);
   async function refresh() {
     setLoading(true);
     setError("");
@@ -216,11 +217,13 @@ function Booking() {
   useEffect(() => {
     if (step === 2) void refresh();
   }, [step]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
+    const top = card.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) window.scrollTo({ top: window.scrollY + top - 12 });
     heading.current?.focus({ preventScroll: true });
   }, [step, receipt]);
   const chosen = treatment ? treatments[treatment] : null;
@@ -274,6 +277,7 @@ function Booking() {
   }
   return (
     <section
+      ref={card}
       className={`booking-card ${receipt ? "success-card" : ""}`}
       aria-label="Book a massage"
     >
