@@ -149,8 +149,9 @@ export function findByReference<T extends { reference: string }>(rows: T[], ref:
   throw new Error(`More than one appointment matches ${ref}. Use the full reference.`);
 }
 
-export function when(startsAt: string) {
-  return `${shortDate(startsAt)} ${timeLabel(startsAt)}`;
+export function when(startsAt: string, now = new Date()) {
+  const year = dayKey(startsAt).slice(0, 4);
+  return `${shortDate(startsAt)}${year === dayKey(now).slice(0, 4) ? "" : ` ${year}`} ${timeLabel(startsAt)}`;
 }
 
 export type ApptRow = {
@@ -215,7 +216,7 @@ export function slotLine(s: SlotRow, now = Date.now()) {
   return [
     v.when,
     v.weekly ? "weekly" : "",
-    v.notice_days ? `${v.notice_days} days notice` : "",
+    v.notice_days ? `${v.notice_days} ${v.notice_days === 1 ? "day" : "days"} notice` : "",
     v.closed_by_notice ? "closed by notice" : "",
   ]
     .filter(Boolean)

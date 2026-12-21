@@ -11,6 +11,19 @@
 ## JLauncher parity
 
 - JLauncher (`~/JLauncher` in WSL, `app/src/main/java/app/olauncher/helper/MassageSync.kt`, `MassageData.kt`, `ui/MassagePages.kt`) is a second admin for this site. Every admin feature or change to the website must ship in JLauncher in the same update, with full parity: same data, controls, rules and copy.
+- The same goes for the assistant tool (`tools/massage`, see Assistant): every admin feature or change also ships as an assistant action in the same update, is tested end to end against production with test records only, and is listed in the Assistant section.
+
+## Assistant
+
+- Command (WSL on the PC): `~/james-massage/tools/massage <action> [args]`. `help` lists every action and its arguments; `--json` gives machine-readable output.
+- Config: `~/.config/james-massage/assistant.json` (mode 600, never in the repo): Supabase URL, publishable key, site origin, and the login of a dedicated admin user (`assistant@jamesmassage.com.au`, a row in `public.admins`). Revoke it by deleting that row. If the file is lost, create a new Auth user with the service-role key and add it to `admins`.
+- Read, no yes needed: `appointments` (a date range, or `--client`), `times` (open times), `clients`, `contact` (one client's phone and email), `vouchers`.
+- No yes needed: `open` (one-off or weekly, with notice), `close`, `notice`, `note` (adds to session or client notes), `add-voucher`, `edit-voucher`.
+- Need James's yes first: `book` (emails the client), `reschedule` (books the new time, emailing the client, then cancels the old one), `cancel`, `delete-client`, `delete-voucher`.
+- `book` and `reschedule` go through the public `book` function with the site's Origin, so notice, voucher, rate-limit (6 an hour per email), email and Google Calendar rules match a client booking. `--ignore-notice` sets the slot's notice to 0 first and restores it if the booking fails. A reschedule that a voucher limit refuses changes nothing.
+- Never output: intake notes, focus areas, session notes, client private notes. Phone and email only from `contact`. Notes can be added, never read.
+- Every dashboard action has a matching action; none are skipped.
+- Closing a time only deactivates its row; after testing, delete inactive test slot rows with the management query API.
 
 ## Privacy & Security
 

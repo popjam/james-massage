@@ -13,6 +13,7 @@ import {
   slotLine,
   voucherChanges,
   voucherLine,
+  when,
 } from "../tools/assistant-lib.ts";
 import { melbourneEndOfDay, melbourneInstant, type Voucher } from "../src/domain.ts";
 
@@ -48,6 +49,11 @@ test("reads times", () => {
   assert.equal(parseTime("9"), "09:00");
   assert.throws(() => parseTime("13pm"));
   assert.throws(() => parseTime("25:00"));
+});
+
+test("times in another year show the year", () => {
+  assert.equal(when(melbourneInstant("2027-03-10", "09:00"), now), "Wed, 10 Mar 2027 9:00 am");
+  assert.equal(when(melbourneInstant("2026-12-22", "09:00"), now), "Tue, 22 Dec 9:00 am");
 });
 
 test("date ranges default to the given number of days", () => {

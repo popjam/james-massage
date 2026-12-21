@@ -279,7 +279,7 @@ const actions: Record<string, (args: Args, cfg: Config, db: SupabaseClient) => P
     const { slot } = await openSlotAt(db, parseDate(args.positional[0]), parseTime(args.positional[1]));
     if (args.flags.series && !slot.series_id) throw new Fail(`${when(slot.starts_at)} is not a weekly time.`);
     await rpc(db, "set_slot_notice", { p_slot_id: slot.id, p_notice_days: days, p_series: Boolean(args.flags.series) }, "Couldn’t update minimum notice. Please retry.");
-    out(`Minimum notice for ${when(slot.starts_at)}${args.flags.series ? " and later weeks" : ""}: ${days} days.`, {
+    out(`Minimum notice for ${when(slot.starts_at)}${args.flags.series ? " and later weeks" : ""}: ${days} ${days === 1 ? "day" : "days"}.`, {
       starts_at: slot.starts_at,
       notice_days: days,
       series: Boolean(args.flags.series),
