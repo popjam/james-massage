@@ -6,6 +6,7 @@
 - Write plain, concise labels, headings, buttons, and empty states (e.g. `No appointments.`, not conversational or poetic copy).
 - Do not add decorative illustrations, marketing taglines, wellness clichés, or redundant explanatory sentences to booking screens or the admin dashboard.
 - Only include helper text when it communicates an actual validation rule, error, or destructive confirmation.
+- Booking-card photos are free Unsplash photos (`a9pFSC8dTlo` Relaxation, `UNRW1dD2xjI` Remedial), cropped to WebP in `src/assets/photos/` and wired up in `src/photos.ts`. Decorative icons on public pages use Phosphor duotone (`@phosphor-icons/react`, `aria-hidden`); Lucide stays for arrows, ticks, chevrons and the admin pages. No icons in tinted circles.
 
 ## JLauncher parity
 

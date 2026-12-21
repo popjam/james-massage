@@ -2,21 +2,22 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  CalendarDays,
   Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Clock3,
-  Flower2,
-  Leaf,
   LockKeyhole,
-  MapPin,
   MoveUpRight,
-  ShieldCheck,
   Sparkles,
-  Wallet,
 } from "lucide-react";
+import {
+  CalendarBlank,
+  Clock,
+  MapPin,
+  ShieldCheck,
+  Wallet,
+} from "@phosphor-icons/react";
+import { photos } from "./photos";
 import { availableSlots, book, configured, demo, quoteBooking } from "./data";
 import {
   calendarFile,
@@ -81,7 +82,6 @@ export default function App() {
           aria-label="James Massage home"
           onClick={goHome}
         >
-          <Flower2 size={25} strokeWidth={1.5} />
           <span>
             james massage<span className="brand-dot">.</span>
           </span>
@@ -125,7 +125,7 @@ export default function App() {
             aria-labelledby="privacy-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <ShieldCheck size={30} />
+            <ShieldCheck size={30} weight="duotone" aria-hidden />
             <h2 id="privacy-title">Privacy</h2>
             <p>
               James uses your name and contact details to manage your
@@ -292,26 +292,26 @@ function Booking() {
           )}
           <div className="receipt">
             <div>
-              <Leaf size={19} />
+              <img className="thumb" src={photos[receipt.treatment].thumb} alt="" width={20} height={20} />
               <strong>{treatments[receipt.treatment].name} massage</strong>
             </div>
             <div>
-              <CalendarDays size={19} />
+              <CalendarBlank size={20} weight="duotone" aria-hidden />
               <span>{dateLabel(receipt.starts_at)}</span>
             </div>
             <div>
-              <Clock3 size={19} />
+              <Clock size={20} weight="duotone" aria-hidden />
               <span>
                 {timeLabel(receipt.starts_at)} – {timeLabel(receipt.ends_at)} ·
                 Melbourne time
               </span>
             </div>
             <div>
-              <MapPin size={19} />
+              <MapPin size={20} weight="duotone" aria-hidden />
               <span>Location: to be provided</span>
             </div>
             <div>
-              <Wallet size={19} />
+              <Wallet size={20} weight="duotone" aria-hidden />
               <span>{money(receipt.price)} AUD · {receipt.price === 0 ? "Nothing to pay" : "pay in person"}</span>
             </div>
             {receipt.discount_code && <div><span>{receipt.discount_code} · {receipt.discount_percent}% discount applied</span></div>}
@@ -333,7 +333,7 @@ function Booking() {
             Add to Google Calendar <MoveUpRight size={17} />
           </a>
           <button className="secondary" onClick={download}>
-            Apple / Outlook calendar <CalendarDays size={17} />
+            Apple / Outlook calendar <CalendarBlank size={18} weight="duotone" aria-hidden />
           </button>
           <button
             className="text-button another"
@@ -409,13 +409,17 @@ function Booking() {
                         setDuration(false);
                       }}
                     >
-                      <span className={`treatment-icon ${t}`}>
-                        {t === "relaxation" ? (
-                          <Leaf size={30} strokeWidth={1.3} />
-                        ) : (
-                          <Sparkles size={30} strokeWidth={1.3} />
-                        )}
-                      </span>
+                      <img
+                        className={`treatment-photo ${t}`}
+                        src={photos[t].src}
+                        srcSet={photos[t].srcSet}
+                        sizes="(min-width: 700px) 540px, 100vw"
+                        alt=""
+                        width={560}
+                        height={165}
+                        fetchPriority="high"
+                        draggable={false}
+                      />
                       <span className="treatment-copy">
                         <strong>{treatments[t].name}</strong>
                         <small>
@@ -439,7 +443,7 @@ function Booking() {
                   onClick={() => setDuration(true)}
                 >
                   <span className="duration-icon">
-                    <Clock3 size={28} />
+                    <Clock size={30} weight="duotone" aria-hidden />
                   </span>
                   <span>
                     <strong>60 minutes</strong>
@@ -454,7 +458,7 @@ function Booking() {
                   </span>
                 </button>
                 <div className="info-note">
-                  <Wallet size={20} />
+                  <Wallet size={22} weight="duotone" aria-hidden />
                   <p>
                     <span>Pay in person at your appointment.</span>
                   </p>
@@ -470,7 +474,7 @@ function Booking() {
                   </div>
                 ) : slots.length === 0 ? (
                   <div className="empty-state">
-                    <CalendarDays size={34} />
+                    <CalendarBlank size={36} weight="duotone" aria-hidden />
                     <h3>
                       {!configured && !demo
                         ? "Online booking isn’t open yet"
@@ -581,16 +585,16 @@ function Booking() {
                 )}
               </>
             )}
-            {step === 3 && slot && chosen && (
+            {step === 3 && slot && chosen && treatment && (
               <form id="details-form" onSubmit={submit} noValidate>
                 <div className="booking-summary">
                   <span>
-                    <Leaf size={17} />
+                    <img className="thumb" src={photos[treatment].thumb} alt="" width={20} height={20} />
                     {chosen.name} · 60 min
                   </span>
                   <strong>{money(quote?.price ?? chosen.price)}</strong>
                   <span>
-                    <CalendarDays size={17} />
+                    <CalendarBlank size={20} weight="duotone" aria-hidden />
                     {shortDate(slot.starts_at)} · {timeLabel(slot.starts_at)}
                   </span>
                   <button

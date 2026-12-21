@@ -272,15 +272,43 @@ button:active:not(:disabled) {
   gap: 13px;
 }
 .treatment-option {
+  --px: 18px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 17px;
   text-align: left;
-  padding: 21px 18px;
+  padding: 0 var(--px) 18px;
   border-radius: 14px;
   border: 1.5px solid #dce5eb;
   background: #fff;
-  min-height: 123px;
+  overflow: hidden;
+}
+.treatment-photo {
+  display: block;
+  flex: 0 0 calc(100% + 2 * var(--px));
+  margin: 0 calc(-1 * var(--px)) -3px;
+  height: 140px;
+  width: auto;
+  object-fit: cover;
+  background: #e8eff4;
+  transition: opacity 0.2s, filter 0.2s;
+}
+.treatment-options:has(.selected) .treatment-option:not(.selected) .treatment-photo {
+  opacity: 0.5;
+  filter: saturate(0.6);
+}
+.treatment-options:has(.selected) .treatment-option:not(.selected):hover .treatment-photo,
+.treatment-options:has(.selected) .treatment-option:not(.selected):focus-visible .treatment-photo {
+  opacity: 1;
+  filter: none;
+}
+.thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex-shrink: 0;
 }
 .treatment-option:hover {
   border-color: #91b5cc;
@@ -290,19 +318,6 @@ button:active:not(:disabled) {
 .duration-option.selected {
   background: #edf5fb;
   border-color: #6e9cbb;
-}
-.treatment-icon {
-  height: 54px;
-  width: 54px;
-  border-radius: 50%;
-  background: #eaf3f8;
-  display: grid;
-  place-items: center;
-  color: #497591;
-}
-.treatment-icon.remedial {
-  background: #eff0f6;
-  color: #717999;
 }
 .treatment-copy {
   display: flex;
@@ -492,7 +507,7 @@ button:active:not(:disabled) {
   margin: 32px 0;
 }
 .duration-icon {
-  color: #6b94ae;
+  color: var(--accent);
 }
 .duration-option > span:nth-child(2) {
   display: flex;
@@ -853,8 +868,12 @@ button:active:not(:disabled) {
   line-height: 1.6;
   margin-bottom: 15px;
 }
-.receipt > div svg {
-  color: #678aa1;
+.receipt > div svg,
+.booking-summary svg,
+.info-note svg,
+.empty-state svg {
+  color: var(--accent);
+  flex-shrink: 0;
 }
 .receipt > .reference {
   font-size: 11px;
@@ -1489,9 +1508,7 @@ button:active:not(:disabled) {
   .card-body {
     padding: 34px 39px 24px;
   }
-  .treatment-option {
-    min-height: 132px;
-  }
+
   .site-header {
     padding-top: 36px;
   }
@@ -1535,9 +1552,6 @@ button:active:not(:disabled) {
   .brand {
     font-size: 18px;
     gap: 8px;
-  }
-  .brand svg {
-    width: 22px;
   }
   .header-note {
     font-size: 11px;
@@ -1599,16 +1613,12 @@ button:active:not(:disabled) {
     font-size: 9px;
   }
   .treatment-option {
-    padding: 18px 13px;
+    --px: 13px;
+    padding: 0 var(--px) 15px;
     gap: 12px;
-    min-height: 119px;
   }
-  .treatment-icon {
-    width: 42px;
-    height: 42px;
-  }
-  .treatment-icon svg {
-    width: 25px;
+  .treatment-photo {
+    height: 96px;
   }
   .treatment-copy strong {
     font-size: 17px;
@@ -1700,8 +1710,10 @@ button:active:not(:disabled) {
   .booking-summary > span {
     gap: 5px;
   }
-  .booking-summary svg {
-    width: 14px;
+  .booking-summary svg,
+  .booking-summary .thumb {
+    width: 16px;
+    height: 16px;
   }
   .field {
     font-size: 12px;
@@ -1918,8 +1930,9 @@ button:active:not(:disabled) {
     padding-right: 15px;
   }
   .treatment-option {
+    --px: 11px;
     gap: 9px;
-    padding: 17px 11px;
+    padding: 0 var(--px) 14px;
   }
   .site-footer {
     padding-left: 18px;
