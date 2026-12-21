@@ -7,6 +7,10 @@
 - Do not add decorative illustrations, marketing taglines, wellness clichés, or redundant explanatory sentences to booking screens or the admin dashboard.
 - Only include helper text when it communicates an actual validation rule, error, or destructive confirmation.
 
+## JLauncher parity
+
+- JLauncher (`~/JLauncher` in WSL, `app/src/main/java/app/olauncher/helper/MassageSync.kt`, `MassageData.kt`, `ui/MassagePages.kt`) is a second admin for this site. Every admin feature or change to the website must ship in JLauncher in the same update, with full parity: same data, controls, rules and copy.
+
 ## Privacy & Security
 
 - Never send intake notes, focus areas, phone numbers, email addresses, or private notes to third-party services (calendar links, Google Calendar API events, emails, or server logs).
