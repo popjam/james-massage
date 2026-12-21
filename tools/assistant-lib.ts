@@ -128,7 +128,7 @@ export function findClient<T extends Named>(clients: T[], query: string): T {
     if (byPhone.length === 1) return byPhone[0];
     throw new Error("No client has that phone number.");
   }
-  if (!q) throw new Error("Name the client.");
+  if (!q) throw new Error("Give a client name or phone number.");
   const exact = clients.filter((c) => c.name.trim().toLowerCase() === q);
   const matches = exact.length ? exact : clients.filter((c) => c.name.toLowerCase().includes(q));
   if (matches.length === 1) return matches[0];
@@ -216,7 +216,7 @@ export function slotLine(s: SlotRow, now = Date.now()) {
   return [
     v.when,
     v.weekly ? "weekly" : "",
-    v.notice_days ? `${v.notice_days} ${v.notice_days === 1 ? "day" : "days"} notice` : "",
+    v.notice_days ? `${v.notice_days} ${v.notice_days === 1 ? "day’s" : "days’"} notice` : "",
     v.closed_by_notice ? "closed by notice" : "",
   ]
     .filter(Boolean)
@@ -307,43 +307,48 @@ export function appendNote(existing: string, text: string) {
 export const HELP = `James Massage assistant tool
 
 Usage: massage <action> [arguments] [--json]
-Dates: YYYY-MM-DD, D/M, today, tomorrow or a weekday. Times: 9am, 2:30pm or 14:30. Melbourne time.
+Dates: YYYY-MM-DD, D/M, today, tomorrow or a weekday. Times: 9am, 2:30pm or 14:30 (Melbourne time).
+Clients: name or phone number. Flags with no value shown are switches. Quote values with spaces.
 
 Read
-  appointments [from] [to] [--cancelled]   Appointments in a date range (default: the next 7 days)
-  appointments --client <client>           All appointments of one client
-  times [from] [to]                        Open times (default: the next 28 days)
+  appointments [from] [to] [--cancelled]   Appointments in a date range (one date = that day; default: next 7 days;
+                                           --cancelled includes cancelled)
+  appointments --client <client>           All appointments for one client
+  times [from] [to]                        Open times in a date range (one date = that day; default: next 28 days)
   clients [search]                         Clients with visits, last visit and next appointment
-  contact <client>                         Phone and email of one client
+  contact <client>                         Phone and email for one client
   vouchers                                 Vouchers and their uses
 
 Open times
-  open <date> <time> [<time> ...] [--weeks N] [--notice D]
-                                           Add open times; --weeks repeats weekly (1-52)
-  close <date> <time> [--series]           Remove an open time; --series also removes later weeks
-  notice <date> <time> <days> [--series]   Set minimum notice (0-14 days)
+  open <date> <time> [<time> ...] [--weeks <n>] [--notice <days>]
+                                           Add open times; --weeks repeats weekly (1-52),
+                                           --notice sets minimum notice in days (0-14)
+  close <date> <time> [--series]           Close an open time; --series also closes later unbooked weeks
+  notice <date> <time> <days> [--series]   Set minimum notice (0-14 days); --series also updates later weeks
 
 Appointments
-  book <date> <time> <client> --type relaxation|remedial [--focus TEXT] [--voucher CODE] [--ignore-notice]
-  book <date> <time> --name NAME --email EMAIL --phone PHONE --type ... (new client)
-                                           Book a client; emails them the usual confirmation.
-                                           Remedial needs --focus. --ignore-notice books inside the minimum notice.
+  book <date> <time> <client> --type relaxation|remedial [--focus <text>] [--voucher <code>] [--ignore-notice]
+  book <date> <time> --name <name> --email <email> --phone <phone> --type relaxation|remedial [...]
+                                           Book an existing or new client; emails them a confirmation.
+                                           Remedial needs --focus. --ignore-notice books inside minimum notice.
   cancel <ref> [--reopen] [--ignore-notice]
-                                           Cancel; --reopen opens the time again,
-                                           --ignore-notice also sets its notice to 0
+                                           Cancel an appointment; --reopen opens the time again;
+                                           --ignore-notice (with --reopen) also sets its notice to 0
   reschedule <ref> <date> <time> [--keep-closed] [--ignore-notice]
                                            Move to an open time with the same massage, voucher and notes;
-                                           emails the client a new confirmation. The old time reopens
-                                           unless --keep-closed. --ignore-notice applies to the new time.
-  note <ref> <text>                        Add to the session notes of an appointment
-  note --client-note <client> <text>       Add to a client's private notes
+                                           emails a new confirmation. Reopens the old time unless --keep-closed.
+                                           --ignore-notice applies to the new time.
+  note <ref> <text>                        Add to session notes for an appointment
+  note <client> <text> --client-note       Add to a client’s private notes (quote <client> if it has spaces)
 
 Clients
   delete-client <client> [--reopen]        Delete a client and all their appointments;
                                            --reopen opens their future times again
 
 Vouchers
-  add-voucher <CODE> --percent N [--expires DATE] [--uses N] [--per-person N] [--type T] [--off] [--note TEXT]
-  edit-voucher <CODE> [same options; --on, --off; "none" clears --expires, --uses, --per-person; --type any]
-  delete-voucher <CODE>
+  add-voucher <code> --percent <1-100> [--expires <date>] [--uses <n>] [--per-person <n>] [--type relaxation|remedial] [--off] [--note <text>]
+                                           Add a voucher; --off creates it paused
+  edit-voucher <code> [same options; --on|--off; none clears --expires, --uses, --per-person; --type any; --note "" clears note]
+                                           Edit a voucher; --on activates, --off pauses
+  delete-voucher <code>                    Delete a voucher
 `;

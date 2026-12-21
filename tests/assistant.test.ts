@@ -118,7 +118,7 @@ test("open time lines show weekly and notice", () => {
     series_id: "s",
     notice_days: 7,
   };
-  assert.equal(slotLine(s, now.getTime()), "Wed, 23 Dec 9:00 am · weekly · 7 days notice · closed by notice");
+  assert.equal(slotLine(s, now.getTime()), "Wed, 23 Dec 9:00 am · weekly · 7 days’ notice · closed by notice");
 });
 
 const base: Voucher = {

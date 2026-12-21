@@ -92,7 +92,7 @@ async function all<T>(db: SupabaseClient, table: string, select: string, order: 
     let q = db.from(table).select(select).order(order).order(table === "discount_codes" ? "code" : "id");
     if (filter) q = filter(q);
     const { data, error } = await q.range(offset, offset + 499);
-    if (error) throw new Fail("Couldn’t load the bookings. Please retry.");
+    if (error) throw new Fail("Couldn’t load the booking data. Please retry.");
     rows.push(...((data || []) as T[]));
     if (!data || data.length < 500) break;
   }
@@ -149,7 +149,7 @@ async function cleanupCalendar(db: SupabaseClient, target: { appointmentId: stri
   }
 }
 
-const CALENDAR_WARNING = "The Google Calendar event couldn’t be removed; delete it by hand.";
+const CALENDAR_WARNING = "Couldn’t remove the Google Calendar event. Remove it manually.";
 
 async function submitBooking(
   cfg: Config,
@@ -204,7 +204,7 @@ const actions: Record<string, (args: Args, cfg: Config, db: SupabaseClient) => P
     if (typeof args.flags.client === "string") {
       const client = findClient(await clientsOf(db), args.flags.client);
       list = (await appts(db, (q) => q.eq("client_id", client.id))).sort(byStart);
-      heading = `Appointments of ${client.name}`;
+      heading = `Appointments for ${client.name}`;
     } else {
       const { from, to } = dateRange(args.positional, 7);
       const start = melbourneInstant(from, "00:00");
@@ -233,7 +233,7 @@ const actions: Record<string, (args: Args, cfg: Config, db: SupabaseClient) => P
   },
 
   async open(args, _cfg, db) {
-    need(args, 2, "open <date> <time> [<time> ...] [--weeks N] [--notice D]");
+    need(args, 2, "open <date> <time> [<time> ...] [--weeks <n>] [--notice <days>]");
     const date = parseDate(args.positional[0]);
     const times = args.positional.slice(1).map(parseTime);
     const weeks = args.flags.weeks === undefined ? 1 : parseWhole(args.flags.weeks, "Weeks", 1, 52);
@@ -252,12 +252,12 @@ const actions: Record<string, (args: Args, cfg: Config, db: SupabaseClient) => P
           ? {
               when: label,
               added: false,
-              error: error.code === "23P01" ? "A slot overlaps an existing time. Nothing was added." : "Couldn’t add this time.",
+              error: error.code === "23P01" ? "Overlaps an existing time. Nothing was added." : "Couldn’t add this time.",
             }
           : { when: label, added: true },
       );
     }
-    out(results.map((r) => (r.added ? `Opened ${r.when}.` : `Not opened ${r.when}: ${r.error}`)).join("\n"), results);
+    out(results.map((r) => (r.added ? `Opened ${r.when}.` : `${r.when} not opened: ${r.error}`)).join("\n"), results);
     if (results.some((r) => !r.added)) process.exitCode = 1;
   },
 
@@ -266,9 +266,9 @@ const actions: Record<string, (args: Args, cfg: Config, db: SupabaseClient) => P
     const { slot, booked } = await openSlotAt(db, parseDate(args.positional[0]), parseTime(args.positional[1]));
     if (booked && !args.flags.series) throw new Fail(`${when(slot.starts_at)} has a booking. Cancel it first.`);
     if (args.flags.series && !slot.series_id) throw new Fail(`${when(slot.starts_at)} is not a weekly time.`);
-    await rpc(db, "remove_slots", { p_slot_id: slot.id, p_series: Boolean(args.flags.series) }, "Couldn’t remove that slot. It may now have a booking.");
+    await rpc(db, "remove_slots", { p_slot_id: slot.id, p_series: Boolean(args.flags.series) }, "Couldn’t close that time. It may now have a booking.");
     const text = args.flags.series
-      ? `Closed ${when(slot.starts_at)} and the later weeks of that weekly time. Booked weeks stay.`
+      ? `Closed ${when(slot.starts_at)} and later weeks. Booked weeks stay.`
       : `Closed ${when(slot.starts_at)}.`;
     out(text, { closed: slot.starts_at, series: Boolean(args.flags.series) });
   },
@@ -373,7 +373,7 @@ const actions: Record<string, (args: Args, cfg: Config, db: SupabaseClient) => P
     }
     const reopen = !args.flags["keep-closed"];
     const { error: cancelError } = await db.rpc("cancel_appointment", { p_id: old.id, p_reopen: reopen, p_ignore_notice: false });
-    if (cancelError) warnings.push(`The old appointment ${old.reference} couldn’t be cancelled. Cancel it now.`);
+    if (cancelError) warnings.push(`The old appointment ${old.reference} couldn’t be cancelled. Cancel it separately.`);
     else if (!(await cleanupCalendar(db, { appointmentId: old.id }))) warnings.push(CALENDAR_WARNING);
     out(
       [
@@ -387,13 +387,13 @@ const actions: Record<string, (args: Args, cfg: Config, db: SupabaseClient) => P
 
   async note(args, _cfg, db) {
     if (args.flags["client-note"]) {
-      need(args, 2, "note --client-note <client> <text>");
+      need(args, 2, "note <client> <text> --client-note");
       const c = findClient(await clientsOf(db), args.positional[0]);
       const { data, error } = await db.from("clients").select("private_notes").eq("id", c.id).single();
       if (error || !data) throw new Fail("Couldn’t load the client. Please retry.");
       const notes = appendNote(data.private_notes || "", args.positional.slice(1).join(" "));
       const { error: saveError } = await db.from("clients").update({ private_notes: notes }).eq("id", c.id);
-      if (saveError) throw new Fail("Your notes weren’t saved. Please retry.");
+      if (saveError) throw new Fail("The notes weren’t saved. Please retry.");
       out(`Added to ${c.name}’s notes.`, { client: c.name, saved: true });
       return;
     }
@@ -403,8 +403,8 @@ const actions: Record<string, (args: Args, cfg: Config, db: SupabaseClient) => P
     if (error || !data) throw new Fail("Couldn’t load the appointment. Please retry.");
     const notes = appendNote(data.session_notes || "", args.positional.slice(1).join(" "));
     const { error: saveError } = await db.from("appointments").update({ session_notes: notes }).eq("id", a.id);
-    if (saveError) throw new Fail("Your notes weren’t saved. Please retry.");
-    out(`Added to the session notes of ${a.reference}.`, { reference: a.reference, saved: true });
+    if (saveError) throw new Fail("The notes weren’t saved. Please retry.");
+    out(`Added to session notes for ${a.reference}.`, { reference: a.reference, saved: true });
   },
 
   async clients(args, _cfg, db) {
@@ -455,27 +455,27 @@ const actions: Record<string, (args: Args, cfg: Config, db: SupabaseClient) => P
   },
 
   async "add-voucher"(args, _cfg, db) {
-    need(args, 1, "add-voucher <CODE> --percent N");
+    need(args, 1, "add-voucher <code> --percent <1-100>");
     if (args.flags.percent === undefined) throw new Fail("Give --percent for the discount.");
     const base: Voucher = { code: args.positional[0], percent_off: 0, active: true, expires_at: null, max_uses: null, max_uses_per_client: null, treatment: null, note: "" };
     await saveVoucher(db, voucherChanges(args.flags, base, melbourneEndOfDay), true);
   },
 
   async "edit-voucher"(args, _cfg, db) {
-    need(args, 1, "edit-voucher <CODE> [options]");
+    need(args, 1, "edit-voucher <code> [options]");
     const code = args.positional[0].trim().toUpperCase();
     const { data, error } = await db.from("discount_codes").select("code, percent_off, active, expires_at, max_uses, max_uses_per_client, treatment, note").eq("code", code).maybeSingle();
     if (error) throw new Fail("Couldn’t load the voucher. Please retry.");
-    if (!data) throw new Fail(`No voucher ${code}.`);
+    if (!data) throw new Fail(`Voucher ${code} not found.`);
     await saveVoucher(db, voucherChanges(args.flags, data as Voucher, melbourneEndOfDay), false);
   },
 
   async "delete-voucher"(args, _cfg, db) {
-    need(args, 1, "delete-voucher <CODE>");
+    need(args, 1, "delete-voucher <code>");
     const code = args.positional[0].trim().toUpperCase();
     const { data } = await db.from("discount_codes").select("code").eq("code", code).maybeSingle();
-    if (!data) throw new Fail(`No voucher ${code}.`);
-    await rpc(db, "delete_voucher", { p_code: code }, "Couldn’t delete voucher. Please retry.");
+    if (!data) throw new Fail(`Voucher ${code} not found.`);
+    await rpc(db, "delete_voucher", { p_code: code }, "Couldn’t delete the voucher. Please retry.");
     out(`Deleted voucher ${code}.`, { deleted: code });
   },
 };
@@ -497,7 +497,7 @@ async function saveVoucher(db: SupabaseClient, v: Voucher, isNew: boolean) {
   if (error) {
     if (error.code === "23505") throw new Fail("A voucher with that code already exists.");
     if (error.code === "22023" && error.message) throw new Fail(error.message);
-    throw new Fail("Couldn’t save voucher. Please retry.");
+    throw new Fail("Couldn’t save the voucher. Please retry.");
   }
   const saved = { ...v, code };
   const { count } = await db.from("appointments").select("id", { count: "exact", head: true }).eq("status", "confirmed").eq("discount_code", code);
