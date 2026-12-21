@@ -69,7 +69,7 @@ notice, close. James gets the owner notices for the two test bookings. Everythin
 
 | Task | Owner | State |
 |---|---|---|
-| Spec and Neon second opinion | Opus + Neon | in progress |
+| Spec and Neon second opinion | Opus + Neon | done |
 | Assistant login and config | Opus | |
 | Read actions | Opus | |
 | Open times actions | Opus | |
@@ -81,4 +81,5 @@ notice, close. James gets the owner notices for the two test bookings. Everythin
 
 ## Progress
 
-- 2026-12-21: spec written.
+- 2026-12-21: spec written. Neon review adopted: add-voucher/edit-voucher split, --focus for remedial, notice restored if a waived booking fails, guards on cancel/reschedule, ambiguous names refused.
+- 2026-12-21: tools/assistant.ts, tools/assistant-lib.ts, tools/massage and tests/assistant.test.ts written; unit tests pass. Live tests blocked: the stored Supabase access token returns 401 and Chrome isn't signed in to Supabase or GitHub (password needed). Waiting on James for a new token. Next: create the assistant Auth user + admins row and ~/.config/james-massage/assistant.json (script idea: api-keys?reveal=true for service_role, POST /auth/v1/admin/users, insert into admins via the management query API), then run the end-to-end list above.
