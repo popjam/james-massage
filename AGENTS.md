@@ -19,7 +19,7 @@
 - Config: `~/.config/james-massage/assistant.json` (mode 600, never in the repo): Supabase URL, publishable key, site origin, and the login of a dedicated admin user (`assistant@jamesmassage.com.au`, a row in `public.admins`). Revoke it by deleting that row. If the file is lost, create a new Auth user with the service-role key and add it to `admins`.
 - Read, no yes needed: `appointments` (a date range, or `--client`), `times` (open times), `clients`, `contact` (one client's phone and email), `vouchers`.
 - No yes needed: `open` (one-off or weekly, with notice), `close`, `notice`, `note` (adds to session or client notes), `add-voucher`, `edit-voucher`.
-- Need James's yes first: `book` (emails the client), `reschedule` (books the new time, emailing the client, then cancels the old one), `cancel`, `delete-client`, `delete-voucher`.
+- Need James's yes first: `book` (emails the client), `reschedule` (books the new time, emailing the client, then cancels the old one), `cancel`, `rename-client` (the client and the site can see the name), `delete-client`, `delete-voucher`.
 - `book` and `reschedule` go through the public `book` function with the site's Origin, so notice, voucher, rate-limit (6 an hour per email), email and Google Calendar rules match a client booking. `--ignore-notice` sets the slot's notice to 0 first and restores it if the booking fails. A reschedule that a voucher limit refuses changes nothing.
 - Never output: intake notes, focus areas, session notes, client private notes. Phone and email only from `contact`. Notes can be added, never read.
 - Every dashboard action has a matching action; none are skipped.
@@ -39,4 +39,4 @@
 - Supabase deploys (migrations and Edge Functions) run on the PC in WSL, which holds the access token; from the Mac, delegate them there.
 - Production has no Supabase migration history, so `supabase db push` would re-run every migration. Apply only the new file, in a transaction: `supabase db query --remote --yes -f <file wrapped in begin/commit>` (CLI 3.x; `supabase link --project-ref <ref>` first).
 - Apply migrations before pushing the frontend. New RPC parameters go last with defaults, so the old frontend keeps working.
-- All migrations up to 202612140001 are applied to production (2026-12-14).
+- All migrations up to 202612140001 are applied to production (2026-12-14). `202612250001_rename_client.sql` (new function only) is not applied yet; until it is, `rename-client` and the phone say the booking system needs an update. The website has no rename button yet: add it after the migration.

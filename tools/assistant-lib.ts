@@ -223,6 +223,14 @@ export function slotLine(s: SlotRow, now = Date.now()) {
     .join(" · ");
 }
 
+export const RENAME_UPDATE = "The booking system needs an update first. Nothing was changed.";
+
+export function renameFailure(error: { code?: string; message?: string }): string {
+  if (error.code === "PGRST202" || error.code === "42883") return RENAME_UPDATE;
+  if ((error.code === "22023" || error.code === "P0002") && error.message) return error.message;
+  return "Couldn’t rename this client. Please retry.";
+}
+
 export type ClientSummary = {
   name: string;
   visits: number;
@@ -342,6 +350,7 @@ Appointments
   note <client> <text> --client-note       Add to a client’s private notes (quote <client> if it has spaces)
 
 Clients
+  rename-client <client> --name <new name> Change a client’s name in the booking system
   delete-client <client> [--reopen]        Delete a client and all their appointments;
                                            --reopen opens their future times again
 

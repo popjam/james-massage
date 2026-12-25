@@ -47,6 +47,8 @@ Migrations `202609210001_remedial_history.sql` and `202609210002_all_essentials.
 
 Migration `202612060001_vouchers_delete_client_gcal.sql` extends `public.discount_codes` with expiry (`expires_at`), total use cap (`max_uses`), per-person use cap (`max_uses_per_client`, matched by normalized phone number), massage type filter (`treatment`), and private `note`. It adds admin-only RPCs `save_voucher`, `delete_voucher`, and `delete_client`, plus admin-only `SELECT` RLS on `discount_codes` (`anon` remains denied). Usage counts count `confirmed` appointments so cancelling a booking frees that use. `delete_client` permanently deletes the client and their appointments and optionally reopens future booked slots.
 
+Migration `202612250001_rename_client.sql` adds the admin-only RPC `rename_client(p_client_id, p_name)`: it trims the name, needs 2 to 100 characters, changes only `clients.name` and returns the name it saved. Existing Google Calendar events keep the old name.
+
 ## Keeping the free project awake
 
 Supabase pauses free projects after a week without activity. Two independent daily pings read one open time with the public key (no private data, no secrets):

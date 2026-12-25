@@ -20,6 +20,7 @@ import {
   dateRange,
   findByReference,
   findClient,
+  renameFailure,
   HELP,
   parseArgs,
   parseDate,
@@ -434,6 +435,16 @@ const actions: Record<string, (args: Args, cfg: Config, db: SupabaseClient) => P
     const { data, error } = await db.from("clients").select("name, email, phone").eq("id", c.id).single();
     if (error || !data) throw new Fail("Couldn’t load the client. Please retry.");
     out(`${data.name}\nPhone: ${data.phone}\nEmail: ${data.email}`, data);
+  },
+
+  async "rename-client"(args, _cfg, db) {
+    need(args, 1, "rename-client <client> --name <new name>");
+    const name = typeof args.flags.name === "string" ? args.flags.name : "";
+    if (!name.trim()) throw new Fail("Give the new name with --name.");
+    const c = findClient(await clientsOf(db), args.positional.join(" "));
+    const { data, error } = await db.rpc("rename_client", { p_client_id: c.id, p_name: name });
+    if (error) throw new Fail(renameFailure(error));
+    out(`Renamed ${c.name} to ${data}. Events already in Google Calendar keep the old name.`, { from: c.name, to: data });
   },
 
   async "delete-client"(args, _cfg, db) {
