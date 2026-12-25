@@ -39,4 +39,4 @@
 - Supabase deploys (migrations and Edge Functions) run on the PC in WSL, which holds the access token; from the Mac, delegate them there.
 - Production has no Supabase migration history, so `supabase db push` would re-run every migration. Apply only the new file, in a transaction: `supabase db query --remote --yes -f <file wrapped in begin/commit>` (CLI 3.x; `supabase link --project-ref <ref>` first).
 - Apply migrations before pushing the frontend. New RPC parameters go last with defaults, so the old frontend keeps working.
-- All migrations up to 202612140001 are applied to production (2026-12-14). `202612250001_rename_client.sql` (new function only) is not applied yet; until it is, `rename-client` and the phone say the booking system needs an update. The website has no rename button yet: add it after the migration.
+- All migrations up to 202612250001 are applied to production (2026-12-25). `202612250001_rename_client.sql` (new function only) is not applied yet; until it is, `rename-client` and the phone say the booking system needs an update. The website has no rename button yet: add it after the migration.
